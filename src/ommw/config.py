@@ -23,6 +23,7 @@ from .paths import core_root
 @dataclass
 class LatexConfig:
     texlive_root: str = ""
+    bin_dir: str = ""  # e.g. D:/zhuomian_app/latex/texlive/2026/bin/windows
     engine: str = "xelatex"
 
 
@@ -35,6 +36,33 @@ class WordConfig:
 @dataclass
 class WorkbuddyConfig:
     skills_dir: str = ""
+
+
+@dataclass
+class VisualizationConfig:
+    """Layer 7 plotting: gallery-driven library + deterministic core backend."""
+
+    plot_lib_path: str = ""  # clone of liouhai/plot-is-all-you-need
+    library: str = "plot-is-all-you-need"
+    flowchart_style: str = "cumcm-lavender"
+    max_candidates: int = 6
+
+
+@dataclass
+class IllustrationConfig:
+    """Layer 7/9 illustration: scientific-illustrator (PPT / WPS / draw.io)."""
+
+    repo_path: str = ""  # clone of icebird1998/scientific-illustrator
+    host_application: str = "powerpoint"  # powerpoint | wps | drawio
+    node_path: str = ""
+
+
+@dataclass
+class PlaybookConfig:
+    """Competition playbook routing (hit mechanism)."""
+
+    dir: str = ""  # default: <core>/knowledge_base/competition_playbooks
+    threshold: float = 0.0  # 0 = use registry value
 
 
 @dataclass
@@ -55,6 +83,9 @@ class Config:
     latex: LatexConfig = field(default_factory=LatexConfig)
     word: WordConfig = field(default_factory=WordConfig)
     workbuddy: WorkbuddyConfig = field(default_factory=WorkbuddyConfig)
+    visualization: VisualizationConfig = field(default_factory=VisualizationConfig)
+    illustration: IllustrationConfig = field(default_factory=IllustrationConfig)
+    playbooks: PlaybookConfig = field(default_factory=PlaybookConfig)
     providers: dict[str, ProviderConfig] = field(default_factory=dict)
     output: OutputConfig = field(default_factory=OutputConfig)
     source: str = "defaults"  # where the loaded config came from
@@ -83,27 +114,47 @@ def load_config() -> Config:
             data = tomllib.load(f)
         cfg.source = str(path)
         if "latex" in data:
-            cfg.latex = LatexConfig(**data["latex"])
+            cfg.latex = LatexConfig(**_known(data["latex"], LatexConfig))
         if "word" in data:
-            cfg.word = WordConfig(**data["word"])
+            cfg.word = WordConfig(**_known(data["word"], WordConfig))
         if "workbuddy" in data:
-            cfg.workbuddy = WorkbuddyConfig(**data["workbuddy"])
+            cfg.workbuddy = WorkbuddyConfig(**_known(data["workbuddy"], WorkbuddyConfig))
+        if "visualization" in data:
+            cfg.visualization = VisualizationConfig(**_known(data["visualization"], VisualizationConfig))
+        if "illustration" in data:
+            cfg.illustration = IllustrationConfig(**_known(data["illustration"], IllustrationConfig))
+        if "playbooks" in data:
+            cfg.playbooks = PlaybookConfig(**_known(data["playbooks"], PlaybookConfig))
         if "output" in data:
-            cfg.output = OutputConfig(**data["output"])
+            cfg.output = OutputConfig(**_known(data["output"], OutputConfig))
         for pname, pdata in data.get("providers", {}).items():
-            cfg.providers[pname] = ProviderConfig(**pdata)
+            cfg.providers[pname] = ProviderConfig(**_known(pdata, ProviderConfig))
 
     # 2. environment variables override file values
     if v := os.environ.get("TEXLIVE_HOME"):
         cfg.latex.texlive_root = v
+    if v := os.environ.get("TEXLIVE_BIN"):
+        cfg.latex.bin_dir = v
     if v := os.environ.get("PANDOC_PATH"):
         cfg.word.pandoc_path = v
     if v := os.environ.get("LIBREOFFICE_PATH"):
         cfg.word.libreoffice_path = v
     if v := os.environ.get("WORKBUDDY_SKILLS_DIR"):
         cfg.workbuddy.skills_dir = v
+    if v := os.environ.get("PLOT_LIB_HOME"):
+        cfg.visualization.plot_lib_path = v
+    if v := os.environ.get("ILLUSTRATION_HOME"):
+        cfg.illustration.repo_path = v
+    if v := os.environ.get("OMMW_PLAYBOOK_DIR"):
+        cfg.playbooks.dir = v
 
     return cfg
+
+
+def _known(data: dict, cls: type) -> dict:
+    """Drop unknown keys so a newer config file never bricks an older core."""
+    allowed = set(getattr(cls, "__dataclass_fields__", {}))
+    return {k: v for k, v in data.items() if k in allowed}
 
 
 # ---------------------------------------------------------------------------
@@ -119,15 +170,30 @@ def which(name: str) -> str | None:
 
 
 def detect_texlive_bin(cfg: Config) -> Path | None:
-    """Locate a TeX Live bin directory containing latexmk/xelatex."""
+    """Locate a TeX Live bin directory containing latexmk/xelatex.
+
+    Precedence: explicit `[latex] bin_dir` > `texlive_root` (any layout) >
+    common install roots > PATH.
+    """
+    # 0. explicit bin dir (most reliable on Windows: .../texlive/2026/bin/windows)
+    if cfg.latex.bin_dir:
+        b = Path(cfg.latex.bin_dir)
+        if b.is_dir() and ((b / "latexmk.exe").exists() or (b / "latexmk").exists()):
+            return b
+
     candidates: list[Path] = []
     if cfg.latex.texlive_root:
         root = Path(cfg.latex.texlive_root)
+        # A root may itself be the bin dir (user passed .../bin/windows).
+        if (root / "latexmk.exe").exists() or (root / "latexmk").exists():
+            candidates.insert(0, root)
         candidates.extend(_texlive_bin_subdirs(root))
     # Common install locations (auto-detect only; never hardcoded into core logic).
     if sys.platform.startswith("win"):
         candidates += [
             Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "TeX Live",
+            Path("D:/zhuomian_app/latex/texlive"),
+            Path("C:/texlive"),
         ]
         # `tlmgr --version` location
     else:
@@ -199,3 +265,38 @@ def detect_workbuddy_skills_dir(cfg: Config) -> Path | None:
         return home
     proj = core_root() / ".workbuddy" / "skills"
     return proj if proj.exists() else None
+
+
+def detect_plot_lib(cfg: Config) -> Path | None:
+    """Locate the plot-is-all-you-need library (gallery + scripts)."""
+    if cfg.visualization.plot_lib_path:
+        p = Path(cfg.visualization.plot_lib_path).expanduser()
+        if (p / "gallery").is_dir():
+            return p
+    candidates = [
+        core_root() / "vendor" / "plot-is-all-you-need",
+        Path(os.path.expanduser("~")) / ".workbuddy" / "skills" / "plot-is-all-you-need",
+        Path(os.path.expanduser("~")) / ".claude" / "skills" / "plot-is-all-you-need",
+        Path(os.path.expanduser("~")) / ".agents" / "skills" / "plot-is-all-you-need",
+    ]
+    for c in candidates:
+        if (c / "gallery").is_dir():
+            return c
+    return None
+
+
+def detect_illustration_repo(cfg: Config) -> Path | None:
+    """Locate a scientific-illustrator clone containing the plugin bundle."""
+    marker = Path("plugins") / "scientific-illustrator" / ".mcp.json"
+    if cfg.illustration.repo_path:
+        p = Path(cfg.illustration.repo_path).expanduser()
+        if (p / marker).exists():
+            return p
+    candidates = [
+        core_root() / "vendor" / "scientific-illustrator",
+        Path(os.path.expanduser("~")) / ".codex" / "plugins" / "scientific-illustrator",
+    ]
+    for c in candidates:
+        if (c / marker).exists():
+            return c
+    return None

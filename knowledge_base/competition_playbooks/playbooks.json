@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "registry_id": "cumcm-playbooks",
+  "description": "赛题命中库：任务与下列赛题同构时，直接激活对应解题剧本（思路链 + 章节配置 + 语言范式）；未命中则回落到 _common。",
+  "threshold": 0.30,
+  "min_strong_hits": 2,
+  "fallback": "_common",
+  "playbooks": [
+    {
+      "id": "cumcm-2026-c",
+      "label": "2026 国赛 C 题 · 微网购电–储能协同调度",
+      "file": "cumcm-2026-c.md",
+      "year": 2026,
+      "problem": "C",
+      "problem_types": ["optimization", "scheduling", "time-series-prediction"],
+      "aliases": ["2026C", "2026 年 C 题", "26 年 C 题", "微网", "购电", "储能调度"],
+      "fingerprints": {
+        "strong": ["微网", "储能", "购电", "弃光", "光伏", "分时电价", "紧急购电", "日前", "滚动优化", "10 min", "10分钟"],
+        "medium": ["负荷", "SOC", "充放电", "电价", "批次", "预报", "能量平衡", "充放电功率", "往返效率"],
+        "negative": ["NIPT", "胎儿", "孕周", "BMI", "干扰源", "机器狗", "测向", "染色体"]
+      },
+      "evidence": "示例论文：示例论文/26年c题/论文(2).pdf（基于因果信息集与滚动优化的微网购电–储能协同调度）"
+    },
+    {
+      "id": "cumcm-2025-c",
+      "label": "2025 国赛 C 题 · NIPT 时点选择与胎儿异常判定",
+      "file": "cumcm-2025-c.md",
+      "year": 2025,
+      "problem": "C",
+      "problem_types": ["statistical-inference", "grouping-decision", "survival-analysis"],
+      "aliases": ["2025C", "2025 年 C 题", "25 年 C 题", "NIPT", "无创产前"],
+      "fingerprints": {
+        "strong": ["NIPT", "胎儿", "孕周", "染色体", "Y 染色体", "BMI", "无创产前", "检测时点", "达标"],
+        "medium": ["孕妇", "浓度", "删失", "生存分析", "分组", "灵敏度", "临床", "检测误差", "假阴性"],
+        "negative": ["微网", "储能", "购电", "干扰源", "测向", "机器狗", "光伏"]
+      },
+      "evidence": "示例论文：示例论文/25年c题/NIPT 的时点选择与胎儿的异常判定摘要.pdf"
+    },
+    {
+      "id": "cumcm-2026-b",
+      "label": "2026 国赛 B 题 · 机器狗干扰源搜索定位与清除",
+      "file": "cumcm-2026-b.md",
+      "year": 2026,
+      "problem": "B",
+      "problem_types": ["geometry", "localization", "routing-optimization"],
+      "aliases": ["2026B", "2026 年 B 题", "26 年 B 题", "干扰源", "机器狗"],
+      "fingerprints": {
+        "strong": ["干扰源", "机器狗", "测向", "示向度", "清除", "频谱", "定位区域", "覆盖"],
+        "medium": ["楔形", "半平面", "交会", "交会角", "GDOP", "最小覆盖圆", "路由", "搜索", "定 向 源", "全向源"],
+        "negative": ["微网", "储能", "购电", "NIPT", "胎儿", "孕周", "BMI"]
+      },
+      "evidence": "示例论文：示例论文/26年b题/B题(3)(1).pdf（基于楔形角域与滚动联合路由的干扰源自主搜索清除）"
+    }
+  ]
+}

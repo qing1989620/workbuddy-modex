@@ -1,0 +1,132 @@
+# OMMW flowchart spec — 研究框架图（对应 assets/flowchart-style/ref-01-pipeline.png）
+#
+# 用法:
+#   ommw flowchart --spec templates/flowchart/framework.example.yaml -o figures/framework.pdf
+#
+# 排版规律（照抄参考图）:
+#   1. 顶部一条深紫横幅写"研究目标/主线"，全图只出现一次
+#   2. 中部用带紫色标题带的容器框住"统一表征层"，内部 2x2 小方块
+#   3. 一条纵向主链贯穿：目标 -> 表征 -> 公共骨架 -> 四问 -> 评价
+#   4. 四问横向并列，用一条带文字的箭头表示"逐问增量"
+#   5. 底部一排评价维度，与主链对齐
+palette: cumcm-lavender
+show_title: false
+grid:
+  col_width: 2.80
+  row_height: 1.00
+  gap_x: 0.52
+  gap_y: 0.52
+
+groups:
+  - id: representation
+    label: 统一数据表征
+    rows: [1, 2]
+    cols: [1, 2]
+
+nodes:
+  - id: goal
+    label: 研究目标：在信息约束下形成购电–储能协同调度，以实际结算成本为统一主线
+    kind: primary
+    row: 0
+    col: 0
+    span: 3
+
+  - id: load
+    label: "负荷信息\n历史负荷 / 预测负荷"
+    kind: process
+    row: 1
+    col: 0
+  - id: t1
+    label: 10 min 时标统一
+    kind: pale
+    row: 1
+    col: 1
+  - id: t2
+    label: kW / kWh 量纲统一
+    kind: pale
+    row: 1
+    col: 2
+
+  - id: pv
+    label: "光伏信息\n历史出力 / 多站点预报"
+    kind: process
+    row: 2
+    col: 0
+  - id: t3
+    label: 预测 / 实际分层存储
+    kind: pale
+    row: 2
+    col: 1
+  - id: t4
+    label: 因果信息边界隔离
+    kind: pale
+    row: 2
+    col: 2
+
+  - id: skeleton
+    label: 统一微网公共物理骨架
+    kind: primary
+    row: 3
+    col: 0
+    span: 3
+
+  - id: q1
+    label: "Q1 确定性基准\n次日负荷/光伏预测 + 固定电价\n线性规划得基准购电与储能计划"
+    kind: process
+    row: 4
+    col: 0
+  - id: q2
+    label: "Q2 日前风险决策\n预测误差建模\n风险修正—日前计划—因果执行"
+    kind: branch
+    row: 4
+    col: 1
+  - id: q3
+    label: "Q3 日内滚动优化\n6/12/18 时点新光伏信息\n在线校准—剩余区间重优化"
+    kind: branch
+    row: 4
+    col: 2
+  - id: q4
+    label: "Q4 动态电价决策\n未来动态电价预测\n识别调度—价格信息价值评估"
+    kind: process
+    row: 5
+    col: 2
+
+  - id: evaluate
+    label: 统一评价与验证
+    kind: primary
+    row: 6
+    col: 0
+    span: 3
+
+  - id: e1
+    label: "经济性\n实际结算成本 / 节省比例"
+    kind: process
+    row: 7
+    col: 0
+  - id: e2
+    label: "可靠性\n紧急购电 / 储能约束 / 满足度"
+    kind: process
+    row: 7
+    col: 1
+  - id: e3
+    label: "独立验证\n物理可行性校验 / 结果回溯"
+    kind: process
+    row: 7
+    col: 2
+
+edges:
+  - {from: goal, to: t1}
+  - {from: load, to: t1, route: straight}
+  - {from: pv, to: t3, route: straight}
+  - {from: t1, to: skeleton}
+  - {from: t4, to: skeleton}
+  - {from: skeleton, to: q1}
+  - {from: skeleton, to: q2}
+  - {from: skeleton, to: q3}
+  - {from: q1, to: q2, label: 加预测}
+  - {from: q2, to: q3, label: 加新信息}
+  - {from: q3, to: q4, label: 加价格不确定性}
+  - {from: q4, to: evaluate, label: 统一回算}
+  - {from: evaluate, to: e1}
+  - {from: evaluate, to: e2}
+  - {from: evaluate, to: e3}

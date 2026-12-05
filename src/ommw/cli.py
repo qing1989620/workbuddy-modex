@@ -839,6 +839,8 @@ def plot(
     why: str = typer.Option("", "--why", "-w"),
     context: str = typer.Option("data", "--context", help="data|model|experiment"),
     claim_type: str = typer.Option("comparison", "--claim-type"),
+    gallery: str = typer.Option("", "--gallery",
+                                help="gallery card id used as the visual reference (plot-is-all-you-need)"),
     render: bool = typer.Option(False, "--render", help="actually render with matplotlib"),
     data_csv: str = typer.Option("", "--data-csv", help="CSV for rendering (col1=category, rest=series)"),
     xlabel: str = typer.Option("", "--xlabel"),
@@ -874,7 +876,8 @@ def plot(
                 out_path = outcome.output
         atomic.append_jsonl(pp.figures_index, FigureRecord(
             figure_id=fp.figure_id,
-            generator="ommw plot" + ("+matplotlib" if render else ""),
+            generator="ommw plot" + ("+matplotlib" if render else "")
+                      + (f"+gallery:{gallery}" if gallery else ""),
             data=fp.data, result_ids=[fp.claim], caption="", section="", output=out_path,
         ).model_dump(mode="json"))
         console.print("registered to figures.jsonl")
@@ -993,6 +996,386 @@ def material_manifest(
     console.print(f"supporting-material-manifest.json: {len(m['code'])} code, {len(m['data'])} data, "
                   f"{len(m['figures'])} figures, {len(m['results'])} results")
     console.print(f"  missing figure outputs: {len(missing)}  missing result artifacts: {len(missing_r)}")
+
+
+# ---------------------------------------------------------------------------
+# 赛题剧本命中（playbook routing）
+# ---------------------------------------------------------------------------
+
+@app.command()
+def playbook(
+    action: str = typer.Option("list", "--action", "-a", help="list|show|match|activate"),
+    playbook_id: str = typer.Option("", "--id", help="playbook id, e.g. cumcm-2026-c"),
+    problem: Path = typer.Option(None, "--problem", help="problem statement file (.md/.txt)"),
+    text: str = typer.Option("", "--text", help="problem text inline"),
+    json_out: bool = typer.Option(False, "--json", help="machine-readable output"),
+    project: Path = typer.Option(Path("."), "--project", "-p"),
+    threshold: float = typer.Option(0.0, "--threshold", help="override registry threshold"),
+) -> None:
+    """Competition playbook routing: hit a known problem, or fall back to the common skeleton."""
+    from . import playbook as pb
+    cfg = load_config()
+    base = pb.default_dir(cfg)
+
+    if action == "list":
+        rows = pb.list_playbooks(base)
+        if json_out:
+            console.print_json(data=rows)
+            return
+        t = Table(title=f"playbooks @ {base}")
+        for col in ("id", "year/problem", "types", "fingerprint(s/m/n)", "file ok"):
+            t.add_column(col, overflow="fold")
+        for r in rows:
+            t.add_row(r["id"], f'{r["year"]}/{r["problem"]}', ",".join(r["types"]),
+                      f'{r["strong"]}/{r["medium"]}/{r["negative"]}',
+                      "YES" if r["exists"] else "MISSING")
+        console.print(t)
+        return
+
+    if action == "show":
+        if not playbook_id:
+            console.print("[red]--id required[/red]"); raise typer.Exit(1)
+        meta, body = pb.load_playbook(playbook_id, base)
+        if not body:
+            console.print(f"[red]playbook '{playbook_id}' not found in {base}[/red]"); raise typer.Exit(1)
+        console.print(body)
+        return
+
+    if action in ("match", "activate"):
+        source = ""
+        if problem is not None:
+            source = Path(problem).read_text(encoding="utf-8", errors="replace")
+        elif text:
+            source = text
+        else:
+            problem_file = Path("problem.md")
+            if problem_file.exists():
+                source = problem_file.read_text(encoding="utf-8", errors="replace")
+            else:
+                console.print("[red]provide --problem <file> or --text[/red]"); raise typer.Exit(1)
+        doc = pb.match_text(source, base, cfg, threshold=threshold or None)
+        if json_out:
+            console.print_json(data=doc)
+        else:
+            color = "green" if doc["mode"] == "hit" else "yellow"
+            console.print(f"[{color}]MODE: {doc['mode']}[/{color}]  playbook={doc['playbook']}  "
+                          f"score={doc['score']:.2f} (threshold {doc['threshold']:.2f})")
+            console.print(f"  reason: {doc['reason']}")
+            console.print(f"  reuse:  {doc['reuse_policy']} / must_recompute={doc['must_recompute']}")
+            if doc.get("candidates"):
+                t = Table(title="candidates")
+                for col in ("playbook", "score", "strong", "negative", "hit"):
+                    t.add_column(col, overflow="fold")
+                for c in doc["candidates"]:
+                    t.add_row(c["playbook"], f'{c["score"]:.2f}',
+                              "、".join(c["strong_hits"][:4]) or "-",
+                              "、".join(c["negative_hits"][:3]) or "-",
+                              "YES" if c["hit"] else "")
+                console.print(t)
+        if action == "activate":
+            pp, _ = _load_project(project)
+            pp.state_dir.mkdir(parents=True, exist_ok=True)
+            target = pp.state_dir / "playbook.yaml"
+            atomic.write_yaml(target, doc)
+            console.print(f"activated -> {target}")
+        return
+
+    console.print(f"[red]unknown action '{action}' (list|show|match|activate)[/red]")
+    raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
+# Layer 7: gallery-driven plotting (plot-is-all-you-need adapter)
+# ---------------------------------------------------------------------------
+
+@app.command()
+def gallery(
+    search: str = typer.Option("", "--search", "-s", help="keyword in title/data/caveat"),
+    purpose: str = typer.Option("", "--purpose", help="用途词，如 组间比较 / 分布 / 趋势变化"),
+    claim_type: str = typer.Option("", "--claim-type", help="claim 类型 → 自动映射用途"),
+    max_loudness: int = typer.Option(0, "--max-loudness", help="张扬度上限 1-5"),
+    code_only: bool = typer.Option(False, "--code-only", help="只看带可复用脚本的图"),
+    limit: int = typer.Option(12, "--limit"),
+    json_out: bool = typer.Option(False, "--json"),
+    recipe: str = typer.Option("", "--recipe", help="复制该图的绘图脚本到项目 code/"),
+    dest: str = typer.Option("", "--dest", help="recipe destination dir (default: project/code)"),
+    project: Path = typer.Option(Path("."), "--project", "-p"),
+) -> None:
+    """List/search the plotting gallery, or copy a recipe as the starting point."""
+    from .visualization.plotlib import PlotLibrary
+    cfg = load_config()
+    lib = PlotLibrary(cfg=cfg)
+
+    if recipe:
+        pp, _ = _load_project(project)
+        target = Path(dest) if dest else pp.code_dir
+        path, note = lib.copy_recipe(recipe, target)
+        console.print(f"{'OK' if path else 'SKIP'}: {note}")
+        if path:
+            console.print(f"  -> {path}")
+        elif not lib.available:
+            console.print(lib.status().note)
+        return
+
+    if not lib.available:
+        console.print(f"[yellow]DEGRADED[/yellow] {lib.status().note}")
+        console.print("内置 matplotlib 后端仍可用：ommw plot --render --data-csv <csv>")
+        return
+
+    if claim_type:
+        cards = lib.recommend(claim_type, limit=limit)
+    else:
+        cards = lib.search(query=search, purpose=purpose, max_loudness=max_loudness,
+                           code_only=code_only, limit=limit)
+    if json_out:
+        console.print_json(data=[{
+            "id": c.id, "title": c.title, "purpose": c.purpose, "loudness": c.loudness,
+            "code": c.code, "caveat": c.caveat, "data": c.data,
+        } for c in cards])
+        return
+    st = lib.status()
+    t = Table(title=f"gallery @ {st.root}  ({st.cards} cards, {st.with_code} with recipe)")
+    for col in ("id", "标题", "用途", "张扬度", "脚本"):
+        t.add_column(col, overflow="fold")
+    for c in cards:
+        t.add_row(c.id, c.title[:34], "、".join(c.purpose), str(c.loudness),
+                  c.code or "-")
+    console.print(t)
+    console.print("用法：挑 2-6 张当样板册给用户选；定稿后 "
+                  "`ommw gallery --recipe <id> --dest code/` 复制脚本，再换成自己的数据。")
+
+
+# ---------------------------------------------------------------------------
+# Layer 7: vector flowchart renderer (house style)
+# ---------------------------------------------------------------------------
+
+@app.command()
+def flowchart(
+    spec: Path = typer.Option(None, "--spec", help="spec file (.yaml/.json)"),
+    example: str = typer.Option("", "--example", help="framework | decision-loop"),
+    style: bool = typer.Option(False, "--style", help="print the style fingerprint"),
+    check: bool = typer.Option(False, "--check", help="validate the spec only"),
+    out: Path = typer.Option(None, "--out", "-o", help="output path (suffix ignored)"),
+    fmt: str = typer.Option("png,pdf", "--format", help="png,pdf,svg"),
+    dpi: int = typer.Option(300, "--dpi"),
+) -> None:
+    """Render a deterministic structure figure in the CUMCM lavender style."""
+    from .visualization import flowchart as fc
+
+    if style:
+        console.print_json(data=fc.style_summary())
+        return
+
+    if example:
+        data = fc.demo_spec() if example == "framework" else None
+        if data is None:
+            candidate = core_dir("templates", "flowchart", f"{example}.example.yaml")
+            if not candidate.exists():
+                console.print(f"[red]unknown example '{example}'[/red]"); raise typer.Exit(1)
+            spec = candidate
+        else:
+            spec = None
+            if check:
+                console.print("check: built-in demo spec is valid")
+                return
+            target = out or Path(example)
+            outcome = fc.render(fc.parse_spec(data), target,
+                                formats=tuple(f.strip() for f in fmt.split(",") if f.strip()),
+                                dpi=dpi)
+            _report_flow(outcome)
+            return
+
+    if spec is None:
+        console.print("[red]provide --spec, --example, or --style[/red]"); raise typer.Exit(1)
+    if check:
+        try:
+            parsed = fc.load_spec_file(Path(spec))
+        except Exception as exc:
+            console.print(f"[red]parse failed: {type(exc).__name__}: {exc}[/red]"); raise typer.Exit(1)
+        errs = fc.validate(parsed)
+        if errs:
+            for e in errs:
+                console.print(f"[red]INVALID[/red] {e}")
+            raise typer.Exit(1)
+        console.print(f"spec OK: {len(parsed.nodes)} nodes, {len(parsed.edges)} edges, "
+                      f"{len(parsed.groups)} groups, palette={parsed.palette}")
+        return
+
+    target = out or Path(Path(spec).stem)
+    outcome = fc.render_file(Path(spec), target,
+                             formats=tuple(f.strip() for f in fmt.split(",") if f.strip()),
+                             dpi=dpi)
+    _report_flow(outcome)
+
+
+def _report_flow(outcome) -> None:
+    for e in outcome.errors:
+        console.print(f"[red]{outcome.status}[/red] {e}")
+    for w in outcome.warnings:
+        console.print(f"[yellow]WARN[/yellow] {w}")
+    if outcome.status == "RENDERED":
+        for p in outcome.produced:
+            console.print(f"[green]RENDERED[/green] {p}")
+    else:
+        raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
+# Layer 7/9: scientific-illustrator (editable PPT / WPS / draw.io figures)
+# ---------------------------------------------------------------------------
+
+@app.command()
+def illustration(
+    action: str = typer.Option("status", "--action", "-a", help="status|prompt|install"),
+    host: str = typer.Option("", "--host", help="powerpoint | wps | drawio"),
+    title: str = typer.Option("", "--title", help="figure title for the prompt"),
+    goal: str = typer.Option("", "--goal", help="what the figure must show"),
+    output: str = typer.Option("", "--output", help="target pptx/drawio path"),
+    register: bool = typer.Option(False, "--register", help="register MCP servers into ~/.workbuddy/mcp.json"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Check the illustration host stack, emit the canonical prompt, or install the plugin."""
+    from . import illustration as ill
+    cfg = load_config()
+
+    if action == "status":
+        st = ill.status(cfg)
+        if json_out:
+            console.print_json(data=st.as_dict())
+            return
+        t = Table(title="scientific-illustrator status")
+        t.add_column("item"); t.add_column("value", overflow="fold")
+        t.add_row("repo", st.repo or "-")
+        t.add_row("node", f"{st.node} {st.node_version}".strip() or "-")
+        t.add_row("draw.io", st.drawio or "-")
+        t.add_row("PowerPoint", st.powerpoint)
+        t.add_row("WPS", st.wps)
+        t.add_row("MCP registered", "YES" if st.mcp_registered else "no")
+        console.print(t)
+        for n in st.notes:
+            console.print(f"[yellow]note[/yellow] {n}")
+        if not st.available:
+            console.print("回退方案：`ommw flowchart --spec ...` 输出矢量流程图（可编辑性差，但可复现）。")
+        return
+
+    if action == "prompt":
+        host = host or cfg.illustration.host_application
+        console.print(ill.prompt_for(host, title=title, figure_goal=goal, output_path=output))
+        return
+
+    if action == "install":
+        res = ill.install(cfg, register_mcp=register, dry_run=dry_run)
+        console.print_json(data=res)
+        return
+
+    console.print(f"[red]unknown action '{action}' (status|prompt|install)[/red]")
+    raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
+# LaTeX capability proof + external library fetch
+# ---------------------------------------------------------------------------
+
+@app.command(name="latex-check")
+def latex_check(
+    keep: bool = typer.Option(False, "--keep", help="keep the temporary project"),
+) -> None:
+    """Compile a minimal CJK document with the configured engine (compile-or-not-done proof)."""
+    from .config import detect_texlive_bin
+    import subprocess
+    import tempfile
+
+    cfg = load_config()
+    bin_dir = detect_texlive_bin(cfg)
+    if bin_dir is None:
+        console.print("[red]LATEX FAIL[/red] TeX Live not found; set [latex] bin_dir / TEXLIVE_BIN")
+        raise typer.Exit(1)
+    engine = cfg.latex.engine or "xelatex"
+    tmp = Path(tempfile.mkdtemp(prefix="ommw-latex-"))
+    tex = tmp / "probe.tex"
+    tex.write_text(
+        "\\documentclass{ctexart}\n"
+        "\\begin{document}\n"
+        "OMMW LaTeX probe：中文排版正常，公式 $E=mc^2$。\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+    exe = bin_dir / (engine + (".exe" if __import__("os").name == "nt" else ""))
+    console.print(f"engine: {exe}")
+    try:
+        proc = subprocess.run([str(exe), "-interaction=nonstopmode", "-halt-on-error", tex.name],
+                              cwd=str(tmp), capture_output=True, text=True, errors="replace",
+                              timeout=180)
+    except subprocess.TimeoutExpired:
+        console.print("[red]LATEX FAIL[/red] timeout")
+        raise typer.Exit(1)
+    pdf = tmp / "probe.pdf"
+    log = tmp / "probe.log"
+    if pdf.exists() and proc.returncode == 0:
+        size = pdf.stat().st_size
+        console.print(f"[green]LATEX PASS[/green] {engine} -> {pdf} ({size} bytes)")
+        if keep:
+            console.print(f"kept: {tmp}")
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return
+    tail = ""
+    if log.exists():
+        text = log.read_text(encoding="utf-8", errors="ignore")
+        errs = [ln for ln in text.splitlines() if ln.startswith("!") or "Error" in ln]
+        tail = "\n".join(errs[-8:])
+    console.print(f"[red]LATEX FAIL[/red] rc={proc.returncode}\n{tail}")
+    if keep:
+        console.print(f"kept: {tmp}")
+    raise typer.Exit(1)
+
+
+@app.command(name="vendor-fetch")
+def vendor_fetch(
+    only: str = typer.Option("", "--only", help="plot | illustration"),
+    register_mcp: bool = typer.Option(False, "--register-mcp"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+) -> None:
+    """Clone the external libraries at pinned commits into vendor/ (opt-in, MIT)."""
+    from .config import detect_plot_lib, detect_illustration_repo
+    from .illustration import install as ill_install
+    import subprocess
+
+    cfg = load_config()
+    results = []
+
+    if only in ("", "plot"):
+        target = core_root() / "vendor" / "plot-is-all-you-need"
+        if detect_plot_lib(cfg):
+            results.append({"lib": "plot-is-all-you-need", "status": "already present",
+                            "path": str(detect_plot_lib(cfg))})
+        elif dry_run:
+            results.append({"lib": "plot-is-all-you-need", "status": "dry-run",
+                            "plan": f"git clone {PLOT_URL} {target}"})
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                subprocess.run(["git", "clone", "--quiet", PLOT_URL, str(target)],
+                               check=True, capture_output=True, text=True, timeout=600)
+                results.append({"lib": "plot-is-all-you-need", "status": "cloned",
+                                "path": str(target)})
+            except Exception as exc:
+                results.append({"lib": "plot-is-all-you-need", "status": "failed",
+                                "error": f"{type(exc).__name__}: {exc}"})
+
+    if only in ("", "illustration"):
+        if detect_illustration_repo(cfg):
+            results.append({"lib": "scientific-illustrator", "status": "already present",
+                            "path": str(detect_illustration_repo(cfg))})
+        else:
+            results.append({"lib": "scientific-illustrator",
+                            **ill_install(cfg, register_mcp=register_mcp, dry_run=dry_run)})
+
+    console.print_json(data=results)
+
+
+PLOT_URL = "https://github.com/liouhai/plot-is-all-you-need.git"
 
 
 if __name__ == "__main__":

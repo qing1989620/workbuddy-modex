@@ -9,6 +9,49 @@ OMMW versioning contract:
 - **MINOR**: new backward-compatible capability (new renderer, provider, competition profile).
 - **PATCH**: bug fix.
 
+## [1.1.0] - 2026-12-05
+
+### Added — v1.1 capability pack（赛题命中 · 图库绘图 · 流程图模仿 · PPT 插画 · 编译链）
+- **赛题命中（playbook routing）**：`knowledge_base/competition_playbooks/` 里放三条
+  从真实论文反推的解题剧本（2026 C 微网储能 / 2025 C NIPT / 2026 B 干扰源），
+  外加 `_common.md` 公共骨架与机器可读的 `playbooks.json`（强/中/反例指纹 + 阈值）。
+  `src/ommw/playbook.py` 实现可解释打分（0.15·strong + 0.05·medium + 0.45·显式年份题号，
+  反例扣分），命中只复用结构/语言，数值一律重算。CLI：`ommw playbook list|show|match|activate`。
+- **图库绘图（plot-is-all-you-need 适配）**：`src/ommw/visualization/plotlib.py` 解析
+  gallery 卡片与 INDEX、按 claim 类型推荐 2–6 个候选、支持把带代码的图配方复制进项目。
+  CLI：`ommw gallery --claim-type/--purpose/--recipe`。库缺失时回落到内置 matplotlib
+  后端并标 `DEGRADED`。
+- **流程图矢量渲染器（模仿参考图）**：`src/ommw/visualization/flowchart.py` 声明式
+  spec（nodes/edges/groups + row/col/span）→ PNG/PDF/SVG，固定 `cumcm-lavender` 调色板
+  （从三张参考图取样：#755F89 / #E0D4E6 / #DCD8E9 / #F9D8D4）、自动行高拟合（文字不溢出）、
+  正交连线 + `是/否` 标签 + `route: loop` 回流。模板：`templates/flowchart/*.yaml`；
+  风格规范：`skills/.../assets/flowchart-style/STYLE.md`（含三张参考图）。CLI：`ommw flowchart`。
+- **PPT/draw.io 科学插图（scientific-illustrator 适配）**：`src/ommw/illustration.py`
+  定位插件、如实报告宿主可用性（PowerPoint/WPS/draw.io/node）、生成标准提示词、
+  可选注册三个 MCP 服务器（`--register`，写 `~/.workbuddy/mcp.json`）。
+  CLI：`ommw illustration --action status|prompt|install`。
+- **LaTeX 编译器路径可显式指定**：`[latex] bin_dir` / `TEXLIVE_BIN`（优先级最高），
+  doctor 新增 `LATEX:bin` 行；新增 `ommw latex-check`（真实编译最小 `ctexart` 探针，
+  `LATEX PASS` 才允许声称可编译）。本机验证：TeX Live 2026 @
+  `D:/zhuomian_app/latex/texlive/2026`，xelatex 编译含中文与公式的探针成功。
+- **外部库拉取**：`ommw vendor-fetch [--only plot|illustration] [--dry-run]` 按固定
+  commit 克隆到 `vendor/`（git-ignored，MIT，可选）。
+- **doctor 新行**：`VIZ:plotlib`、`VIZ:flowchart`、`PPT:illustration`、`PLAYBOOKS:registry`，
+  并写入 `capabilities`（`plotlib/flowchart/illustration/playbooks`）。
+- **文档**：`docs/playbooks.md`、`docs/figures.md`、`docs/latex.md`（本机路径与自检）、
+  `docs/workflow.md`（新增 `PLAYBOOK_ROUTING`、`FIGURES` 阶段）；
+  skill 新增四个 reference：`playbook-routing.md`、`plot-library.md`、`flowchart.md`、
+  `illustration-ppt.md`；`SKILL.md` 增加硬规则 9/10 与能力表。
+- **测试**：`tests/unit/test_playbook.py`（命中/未命中/反例抑制）、
+  `test_flowchart.py`（spec 校验 + 真实渲染 + 确定性）、`test_plotlib.py`
+  （图库解析，缺库时优雅降级）、`test_illustration.py`（状态/提示词）。
+
+### Changed
+- `.gitignore` 排除 `vendor/` 与 `示例论文/`（第三方论文不公开，仅提交蒸馏出的剧本）。
+- `config.example.toml` / `.env.example` 增加 `[visualization] [illustration] [playbooks]`
+  与 `TEXLIVE_BIN` / `PLOT_LIB_HOME` / `ILLUSTRATION_HOME` / `OMMW_PLAYBOOK_DIR`。
+- 第三方声明与 provenance 锁新增两个 `EXTERNAL_OPTIONAL` 条目（均不 vendor）。
+
 ## [1.0.0-rc2] - 2026-08-26
 
 ### Added — v0.2 Paper Production Kernel (quality upgrade layer)

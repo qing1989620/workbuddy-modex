@@ -20,6 +20,25 @@ OMMW 不是一堆 Prompt。它是一个真实的 Python 核心：Pydantic 状态
 
 当"方便"与这些原则冲突时，优先这些原则。
 
+## v1.1 能力包（约稿：赛题命中 / 画图 / 流程图 / PPT / 编译链）
+
+| 能力 | 做什么 | 命令 | 缺失时 |
+|---|---|---|---|
+| **赛题命中** | 从真实论文反推的三条解题剧本（2026 C 微网储能、2025 C NIPT、2026 B 干扰源），命中就复用思路链/章节骨架/语言范式；未命中回落公共骨架 | `ommw playbook list|match|show|activate` | 一律 `_common`（结构照用，数值全重算） |
+| **图库绘图** | 接 `liouhai/plot-is-all-you-need` 图库：先摆 2–6 个候选让用户挑，再按选中的配方画自己的数据 | `ommw gallery --claim-type comparison` / `--recipe <id>` | 内置 matplotlib 后端，标 `DEGRADED` |
+| **流程图（模仿）** | 声明式 spec → 矢量 PNG/PDF/SVG，配色/框型/箭头照三张参考图（`assets/flowchart-style/`） | `ommw flowchart --spec x.yaml -o figures/x` | matplotlib 是可选依赖 |
+| **PPT/draw.io 插图** | 接 `icebird1998/scientific-illustrator`：把参考图重绘成**可编辑对象**（PowerPoint/WPS/draw.io） | `ommw illustration --action status|prompt` | 用矢量流程图兜底并声明待补 |
+| **LaTeX 编译链** | 显式指定编译器 bin，真实编译探针验证 | `ommw latex-check` | `LATEX: FAILED`，不得声称 PDF ready |
+
+外部库按固定 commit 拉到 `vendor/`（git-ignored，MIT，可选）：
+
+```bash
+ommw vendor-fetch --only plot
+ommw vendor-fetch --only illustration        # 加 --register-mcp 可写入 ~/.workbuddy/mcp.json
+```
+
+> 命中剧本只复用**结构与语言**，数值/结论/图表数据一律用本次数据重算——这是反幻觉门禁的一部分。
+
 ## 快速开始
 
 ### Windows (PowerShell)
@@ -68,6 +87,14 @@ ommw install-adapter workbuddy
 ommw provider list
 ommw health            # 失效结果、未关闭问题
 ommw package           # 比赛提交包
+
+# v1.1 能力包
+ommw playbook match --problem problem.md    # 赛题命中判定
+ommw gallery --claim-type comparison        # 图库候选
+ommw flowchart --example framework -o figures/framework
+ommw illustration --action status           # PPT/WPS/draw.io 宿主检查
+ommw latex-check                            # xelatex 真实编译探针
+ommw vendor-fetch --only plot               # 拉取图库（可选）
 ```
 
 ## Doctor 输出示例

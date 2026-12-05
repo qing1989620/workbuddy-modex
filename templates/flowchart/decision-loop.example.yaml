@@ -1,0 +1,113 @@
+# OMMW flowchart spec — 决策/循环图（对应 assets/flowchart-style/ref-02-decision-loop.png）
+#
+# 用法:
+#   ommw flowchart --spec templates/flowchart/decision-loop.example.yaml -o figures/loop.pdf
+#
+# 排版规律（照抄参考图）:
+#   1. 主链自上而下单列推进，判定用菱形，菱形两侧挂"是/否"分支
+#   2. 分支结果用粉色框，注释用灰底虚线框（kind: note）
+#   3. 回流用 route: loop，走右侧留白，不穿过任何框
+#   4. 每个框内先写"动作"，再写"为什么/口径"，两行以内
+palette: cumcm-lavender
+show_title: false
+grid:
+  col_width: 2.95
+  row_height: 1.00
+  gap_x: 0.55
+  gap_y: 0.42
+
+nodes:
+  - id: source
+    label: "计划来源（概述）：0:00 可用历史数据形成日前计划，\n固定分时电价 / 光伏容量上限"
+    kind: note
+    row: 0
+    col: 1
+    span: 1
+    width: 5.9
+
+  - id: freeze
+    label: "冻结计划\n（已执行区间不可改）"
+    kind: process
+    row: 1
+    col: 0
+  - id: load
+    label: "第 k 段实际负荷 / 光伏"
+    kind: process
+    row: 1
+    col: 1
+  - id: rule
+    label: "按冻结动作递推\n的购电量"
+    kind: note
+    row: 1
+    col: 2
+
+  - id: calc
+    label: "计算结果 ΔE_k\n= 计划 − 实际 − 偏差"
+    kind: pale
+    row: 2
+    col: 1
+
+  - id: dec1
+    label: "ΔE_k > 0 ?"
+    kind: warm-decision
+    row: 3
+    col: 1
+    height: 0.95
+    width: 1.9
+
+  - id: surplus
+    label: "若有富余，则弃光\n或充电"
+    kind: branch
+    row: 4
+    col: 0
+  - id: deficit
+    label: "紧急购电\n按 5 倍电价结算"
+    kind: branch
+    row: 4
+    col: 2
+
+  - id: update
+    label: "更新储电量 B(k+1)\n能量平衡 + 效率约束"
+    kind: process
+    row: 5
+    col: 1
+
+  - id: dec2
+    label: "是否到 24:00 ?"
+    kind: decision
+    row: 6
+    col: 1
+    height: 0.95
+    width: 1.9
+
+  - id: deliver
+    label: "昨日状态传递\nB(24:00) → 次日 B(0:00)"
+    kind: primary
+    row: 7
+    col: 0
+  - id: next
+    label: "k ← k + 1\n进入下一时段"
+    kind: note
+    row: 7
+    col: 2
+  - id: settle
+    label: "实际结算\nC = Σ 计划购电×价 + Σ 紧急购电×5价"
+    kind: branch
+    row: 8
+    col: 1
+
+edges:
+  - {from: source, to: freeze}
+  - {from: freeze, to: load, label: 逐段推进}
+  - {from: rule, to: load}
+  - {from: load, to: calc}
+  - {from: calc, to: dec1}
+  - {from: dec1, to: surplus, label: 是}
+  - {from: dec1, to: deficit, label: 否}
+  - {from: surplus, to: update, to_port: left}
+  - {from: deficit, to: update, to_port: right}
+  - {from: update, to: dec2}
+  - {from: dec2, to: deliver, label: 是}
+  - {from: dec2, to: next, label: 否}
+  - {from: next, to: load, route: loop, label: 下一时段}
+  - {from: deliver, to: settle}

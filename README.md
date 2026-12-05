@@ -71,7 +71,29 @@ ommw install-adapter workbuddy
 ommw provider list
 ommw health            # stale results, unresolved findings
 ommw package           # competition submission pack
+
+# v1.1 capability pack
+ommw playbook match --problem problem.md   # competition playbook routing (hit / common)
+ommw gallery --claim-type comparison       # plotting-gallery candidates (plot-is-all-you-need)
+ommw flowchart --example framework -o figures/framework
+ommw illustration --action status          # PowerPoint / WPS / draw.io host check
+ommw latex-check                           # real xelatex compile probe
+ommw vendor-fetch --only plot              # opt-in fetch of the external library
 ```
+
+## v1.1 capability pack
+
+| Capability | What it does | Command |
+|---|---|---|
+| **Playbook routing** | Three problem playbooks distilled from real award-style papers (2026 C microgrid storage, 2025 C NIPT, 2026 B interference-source search). A hit reuses the idea chain / chapter skeleton / phrasing; a miss falls back to `_common` | `ommw playbook list\|match\|show\|activate` |
+| **Gallery plotting** | Adapter over `liouhai/plot-is-all-you-need`: offer 2–6 real candidates first, then render the user's data with the chosen recipe | `ommw gallery --claim-type ...` / `--recipe <id>` |
+| **Structure figures** | Declarative spec → vector PNG/PDF/SVG in the house style extracted from three reference figures | `ommw flowchart --spec x.yaml` |
+| **Editable illustrations** | Adapter over `icebird1998/scientific-illustrator`: redraw a reference figure as editable objects in PowerPoint / WPS / draw.io | `ommw illustration --action status\|prompt` |
+| **LaTeX toolchain** | Explicit compiler bin (`[latex] bin_dir`) + a real compile probe | `ommw latex-check` |
+
+Hard rule: a playbook hit licenses **structure and language only** — every number,
+conclusion and figure datum must be recomputed on the current data.
+
 
 ## Doctor output example
 

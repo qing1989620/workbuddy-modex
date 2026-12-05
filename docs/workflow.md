@@ -6,13 +6,22 @@
 `skills/mathematical-modeling-workflow/references/state-machine.md`):
 
 ```
-RECEIVED -> DISCOVERY -> COMPETITION_PROFILE -> PROBLEM_DECOMPOSITION
--> DATA_AUDIT -> LITERATURE_RESEARCH -> ASSUMPTIONS -> MODEL_CANDIDATES
--> BASELINE -> MODEL_SCREENING -> FORMULATION -> IMPLEMENTATION
--> EXPERIMENT -> VALIDATION -> ROBUSTNESS -> INTERPRETATION
+RECEIVED -> DISCOVERY -> COMPETITION_PROFILE -> PROBLEM_INGESTION -> PLAYBOOK_ROUTING
+-> PROBLEM_DECOMPOSITION -> DATA_AUDIT -> LITERATURE_RESEARCH -> ASSUMPTIONS
+-> MODEL_CANDIDATES -> BASELINE -> MODEL_SCREENING -> FORMULATION -> IMPLEMENTATION
+-> EXPERIMENT -> VALIDATION -> ROBUSTNESS -> INTERPRETATION -> FIGURES
 -> PAPER_BLUEPRINT -> CHAPTER_LOOP -> GLOBAL_AUDIT -> RENDER
 -> OUTPUT_QA -> FINAL_VERIFY
 ```
+
+`PLAYBOOK_ROUTING` (v1.1): run `ommw playbook match --problem problem.md`; a hit
+selects a distilled playbook (idea chain / chapter skeleton / phrasing), a miss
+falls back to `_common`. Either way `state/playbook.yaml` is written — the stage
+is never "skipped silently". See `docs/playbooks.md`.
+
+`FIGURES` (v1.1): data figures via the gallery library, structure figures via the
+vector flowchart renderer, journal-grade illustrations via scientific-illustrator.
+See `docs/figures.md`.
 
 ## Per-chapter lifecycle
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-25",
+  "updated": "2026-12-05",
   "entries": [
     {
       "id": "mathmodelagent",
@@ -95,6 +95,36 @@
       "commit": "9687d2a",
       "audited_at": "2026-08-26",
       "audit_note": "No repository-level LICENSE file found; README mentions Tabler Icons (MIT) in scibox-diagram assets only. matploblib-based scibox-figure templates are design reference only."
+    },
+    {
+      "id": "plot-is-all-you-need",
+      "kind": "visualization-provider",
+      "trust": "EXTERNAL_OPTIONAL",
+      "upstream": "https://github.com/liouhai/plot-is-all-you-need",
+      "upstream_license": "MIT",
+      "license_note": "Gallery contains third-party open-access paper figures (CC BY / CC0 etc.) with per-image notices in THIRD_PARTY_NOTICES.md of that repo; the repo MIT license does NOT override image licenses.",
+      "vendored": false,
+      "fetch_command": "ommw vendor-fetch --only plot",
+      "local_path": "vendor/plot-is-all-you-need",
+      "pinned_commit": "f541f996405ec06475d65860747f3b7b7ff3169b",
+      "integration": "Adapter only (src/ommw/visualization/plotlib.py): reads gallery cards/INDEX, ranks candidates, copies recipe scripts. No upstream code or imagery is redistributed in this repository; clone is git-ignored and user-initiated.",
+      "note": "Figure aesthetics + candidate generation. Deterministic fallback is the in-house matplotlib backend, so the workflow never depends on it.",
+      "audited_at": "2026-12-05"
+    },
+    {
+      "id": "scientific-illustrator",
+      "kind": "illustration-provider",
+      "trust": "EXTERNAL_OPTIONAL",
+      "upstream": "https://github.com/icebird1998/scientific-illustrator",
+      "upstream_license": "MIT",
+      "vendored": false,
+      "fetch_command": "ommw vendor-fetch --only illustration",
+      "local_path": "vendor/scientific-illustrator",
+      "pinned_commit": "3a44435da8715b7d380d5b594259e3f495c5b336 (v1.5.4)",
+      "integration": "Adapter only (src/ommw/illustration.py): locates the plugin bundle, reports host availability (PowerPoint/WPS/draw.io + node), emits the canonical prompt, optional MCP registration into ~/.workbuddy/mcp.json (opt-in via --register).",
+      "note": "Editable-object figure reproduction in PowerPoint / WPS / draw.io. Requires node >=22 and a host application; degrades to the vector flowchart renderer otherwise.",
+      "audited_at": "2026-12-05"
     }
   ]
 }
+

@@ -44,6 +44,12 @@ Thumbs.db
 # --- WorkBuddy project data (memory, agent state; never publish) ---
 .workbuddy/
 
+# --- v1.1 external libraries (fetch with `ommw vendor-fetch`; MIT, but large) ---
+vendor/
+# Reference papers used to distill playbooks: kept locally, never published
+# (third-party copyright). Only the derived playbooks in knowledge_base are committed.
+示例论文/
+
 # --- Keep publishable templates & reference.docx ---
 !templates/**
 !templates/word/reference.docx

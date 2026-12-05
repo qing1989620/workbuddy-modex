@@ -3,9 +3,12 @@
 
 [latex]
 # Root of a TeX Live installation. Auto-detected if empty.
-# Example (Windows): "D:/texlive/2026"
+# Example (Windows): "D:/zhuomian_app/latex/texlive/2026"
 # Example (Linux):   "/usr/local/texlive/2026"
 texlive_root = ""
+# Exact bin dir (highest precedence; most reliable on Windows).
+# Example: "D:/zhuomian_app/latex/texlive/2026/bin/windows"
+bin_dir = ""
 # Preferred engine: xelatex | lualatex | pdflatex (default: xelatex for CJK)
 engine = "xelatex"
 
@@ -16,6 +19,31 @@ libreoffice_path = ""
 [workbuddy]
 # User-level skills directory. Auto-detected if empty.
 skills_dir = ""
+
+[visualization]
+# Layer 7 plotting. Empty = auto-detect (vendor/ -> ~/.workbuddy/skills -> ~/.claude/skills).
+# Clone: `ommw vendor-fetch --only plot`
+plot_lib_path = ""
+# Upstream gallery-driven library id (informational + figures.jsonl generator tag)
+library = "plot-is-all-you-need"
+# Structure-figure palette: cumcm-lavender | academic-blue | mono
+flowchart_style = "cumcm-lavender"
+# How many candidates to offer before a data figure is finalized (2-6)
+max_candidates = 6
+
+[illustration]
+# Layer 7/9 editable figures. Clone: `ommw vendor-fetch --only illustration`
+repo_path = ""
+# Default host for `ommw illustration --action prompt`: powerpoint | wps | drawio
+host_application = "powerpoint"
+# Optional explicit node binary (>=22) when node is not on PATH
+node_path = ""
+
+[playbooks]
+# Competition playbook registry (hit mechanism). Empty = knowledge_base/competition_playbooks.
+dir = ""
+# 0 = use the registry's own threshold (default 0.30)
+threshold = 0.0
 
 [providers.mathmodelagent]
 # EXTERNAL_OPTIONAL. Disabled by default. Enabling requires you to clone

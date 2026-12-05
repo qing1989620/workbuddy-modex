@@ -66,6 +66,10 @@ class DoctorReport:
             "visual_docx": False,
             "web": True,
             "sympy": False,
+            "plotlib": False,
+            "flowchart": False,
+            "illustration": False,
+            "playbooks": False,
         }
         for c in self.checks:
             if c.capability and c.status == STATUS_PASS:
@@ -122,6 +126,8 @@ def run() -> DoctorReport:
     if texbin:
         ok, det = _run_ok([str(texbin / ("latexmk.exe" if os.name == "nt" else "latexmk")), "--version"])
         rep.add(Check("LATEX:latexmk", STATUS_PASS if ok else STATUS_FAIL, det, capability="latex"))
+        rep.add(Check("LATEX:bin", STATUS_PASS, str(texbin),
+                      capability=None))
         engine = cfg.latex.engine or "xelatex"
         exe = engine + (".exe" if os.name == "nt" else "")
         ok2, det2 = _run_ok([str(texbin / exe), "--version"])
@@ -200,6 +206,61 @@ def run() -> DoctorReport:
     rep.add(Check("RESEARCH:visualization-backend",
                   STATUS_PASS if mpl_ok else STATUS_WARN,
                   "matplotlib OK" if mpl_ok else "matplotlib missing (pip install ommw[plot]); figure render DEGRADED"))
+
+    # --- Layer 7: gallery plotting library + flowchart renderer ---
+    try:
+        from .visualization.plotlib import library_status
+        viz = library_status(cfg=cfg)
+        if viz["available"]:
+            rep.add(Check("VIZ:plotlib", STATUS_PASS,
+                          f'{viz["cards"]} cards / {viz["with_code"]} recipes @ {viz["root"]}',
+                          capability="plotlib"))
+        else:
+            rep.add(Check("VIZ:plotlib", STATUS_WARN, viz["note"]))
+    except Exception as exc:  # pragma: no cover
+        rep.add(Check("VIZ:plotlib", STATUS_WARN, f"adapter error: {type(exc).__name__}"))
+    try:
+        from .visualization import flowchart as _fc
+        flow_ok = _fc.HAVE_MPL
+        rep.add(Check("VIZ:flowchart", STATUS_PASS if flow_ok else STATUS_WARN,
+                      f"style {_fc.STYLE_VERSION} ({cfg.visualization.flowchart_style}), "
+                      + ("matplotlib OK" if flow_ok else "matplotlib missing; flowchart DEGRADED"),
+                      capability="flowchart"))
+    except Exception as exc:  # pragma: no cover
+        rep.add(Check("VIZ:flowchart", STATUS_WARN, f"renderer error: {type(exc).__name__}"))
+
+    # --- Layer 7/9: scientific-illustrator (PPT / WPS / draw.io) ---
+    try:
+        from . import illustration as _ill
+        st = _ill.status(cfg)
+        hosts = ", ".join(x for x in (
+            "powerpoint" if st.powerpoint == "present" else "",
+            "wps" if st.wps == "present" else "",
+            "drawio" if st.drawio else "",
+        ) if x) or "none"
+        detail = (f"repo={'ok' if st.repo else 'missing'}; node={'ok' if st.node else 'missing'}; "
+                  f"hosts={hosts}")
+        rep.add(Check("PPT:illustration", STATUS_PASS if st.available else STATUS_WARN, detail,
+                      capability="illustration"))
+        if st.notes:
+            for n in st.notes[:2]:
+                rep.add(Check("PPT:illustration-note", STATUS_WARN, n))
+    except Exception as exc:  # pragma: no cover
+        rep.add(Check("PPT:illustration", STATUS_WARN, f"adapter error: {type(exc).__name__}"))
+
+    # --- Competition playbooks (hit mechanism) ---
+    try:
+        from . import playbook as _pb
+        reg = _pb.load_registry(_pb.default_dir(cfg))
+        n = len(reg.playbooks)
+        missing = [p.id for p in reg.playbooks if not p.path(reg.base).exists()]
+        rep.add(Check("PLAYBOOKS:registry",
+                      STATUS_PASS if n and not missing else STATUS_WARN,
+                      f"{n} playbooks, threshold {reg.threshold:.2f}, fallback {reg.fallback}"
+                      + (f", missing: {', '.join(missing)}" if missing else ""),
+                      capability="playbooks"))
+    except Exception as exc:  # pragma: no cover
+        rep.add(Check("PLAYBOOKS:registry", STATUS_WARN, f"registry error: {type(exc).__name__}"))
     # --- v0.2: Paper Production Kernel + local template registry ---
     pk = root / "src" / "ommw" / "paper"
     rep.add(Check("PAPER:kernel",

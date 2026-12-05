@@ -68,8 +68,36 @@ Users install these on their own machine. OMMW only auto-detects and invokes the
   RE-IMPLEMENTS these disciplines for competition modeling; it does NOT reuse
   the arXiv/IEEE harness.
 
-## D2. Competition template providers (NOT vendored; user installs separately)
+## D1b. Visualization / illustration providers (v1.1, NOT vendored)
 
+### plot-is-all-you-need (liouhai)
+- Upstream: https://github.com/liouhai/plot-is-all-you-need
+- Repo license: MIT (Copyright (c) 2026 liou_hai)
+- OMMW trust level: `EXTERNAL_OPTIONAL`, pinned commit
+  `f541f996405ec06475d65860747f3b7b7ff3169b`.
+- OMMW ships ONLY an adapter (`src/ommw/visualization/plotlib.py`): it reads the
+  gallery cards/`INDEX.md`, ranks candidates, and can copy a recipe script into
+  the user's project. **No upstream code, gallery image, or card text is
+  redistributed in this repository.** The clone lives in `vendor/` (git-ignored)
+  and is fetched by the user via `ommw vendor-fetch --only plot`.
+- IMPORTANT (image licensing): that gallery mixes self-made figures (MIT, with
+  code) and figures from open-access papers (CC BY / CC0 etc.). Its repo MIT
+  license does NOT override per-image licenses; if you reuse an image beyond
+  style reference, follow that repo's `THIRD_PARTY_NOTICES.md` and cite the
+  original paper. OMMW only uses cards as *style reference*.
+
+### scientific-illustrator (icebird1998)
+- Upstream: https://github.com/icebird1998/scientific-illustrator
+- License: MIT (v1.5.4, pinned commit
+  `3a44435da8715b7d380d5b594259e3f495c5b336`)
+- OMMW trust level: `EXTERNAL_OPTIONAL`.
+- OMMW ships ONLY an adapter (`src/ommw/illustration.py`): it locates the plugin
+  bundle, reports host availability (PowerPoint / WPS / draw.io / node), prints
+  the canonical prompt, and can OPTIONALLY register the plugin's three MCP
+  servers into `~/.workbuddy/mcp.json` (`--register`, opt-in). No upstream source
+  is redistributed; the clone is user-initiated (`ommw vendor-fetch`).
+
+## D2. Competition template providers (NOT vendored; user installs separately)
 ### cumcm-template-2026 (GaoZx13470)
 - Upstream: https://github.com/GaoZx13470/cumcm-template-2026 (audited 2026-08-26, commit `809cf14`)
 - License: **multi-license** — template source (`.cls`/`.tex`/build scripts): **CC BY-NC-SA 4.0**
