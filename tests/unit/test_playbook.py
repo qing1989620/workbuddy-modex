@@ -74,3 +74,17 @@ def test_list_is_json_serialisable():
     rows = pb.list_playbooks(BASE)
     json.dumps(rows, ensure_ascii=False)
     assert all(r["exists"] for r in rows)
+
+
+def test_forced_activation_is_honest():
+    doc = pb.forced_activation("cumcm-2026-b", BASE)
+    assert doc["mode"] == "hit" and doc["playbook"] == "cumcm-2026-b"
+    assert doc.get("forced") is True
+    assert "用户显式指定" in doc["reason"]
+    assert doc["must_recompute"] is True
+
+
+def test_forced_activation_of_unknown_id_falls_back():
+    doc = pb.forced_activation("cumcm-2099-z", BASE)
+    assert doc["mode"] == "common"
+    assert "not found" in doc["reason"]

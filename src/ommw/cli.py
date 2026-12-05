@@ -1004,7 +1004,9 @@ def material_manifest(
 
 @app.command()
 def playbook(
-    action: str = typer.Option("list", "--action", "-a", help="list|show|match|activate"),
+    action_arg: str = typer.Argument("", help="list|show|match|activate (positional form)"),
+    target: str = typer.Argument("", help="playbook id for `show`"),
+    action: str = typer.Option("", "--action", "-a", help="list|show|match|activate"),
     playbook_id: str = typer.Option("", "--id", help="playbook id, e.g. cumcm-2026-c"),
     problem: Path = typer.Option(None, "--problem", help="problem statement file (.md/.txt)"),
     text: str = typer.Option("", "--text", help="problem text inline"),
@@ -1016,6 +1018,11 @@ def playbook(
     from . import playbook as pb
     cfg = load_config()
     base = pb.default_dir(cfg)
+    ACTIONS = ("list", "show", "match", "activate")
+    if not action and action_arg and action_arg not in ACTIONS:
+        action = "show"
+    action = action or action_arg or "list"
+    playbook_id = playbook_id or target or (action_arg if action_arg not in ACTIONS else "")
 
     if action == "list":
         rows = pb.list_playbooks(base)
@@ -1047,13 +1054,17 @@ def playbook(
             source = Path(problem).read_text(encoding="utf-8", errors="replace")
         elif text:
             source = text
+        elif action == "activate" and playbook_id:
+            # explicit user choice: no text needed, recorded as forced=true
+            source = ""
         else:
             problem_file = Path("problem.md")
             if problem_file.exists():
                 source = problem_file.read_text(encoding="utf-8", errors="replace")
             else:
                 console.print("[red]provide --problem <file> or --text[/red]"); raise typer.Exit(1)
-        doc = pb.match_text(source, base, cfg, threshold=threshold or None)
+        doc = (pb.forced_activation(playbook_id, base) if not source
+               else pb.match_text(source, base, cfg, threshold=threshold or None))
         if json_out:
             console.print_json(data=doc)
         else:

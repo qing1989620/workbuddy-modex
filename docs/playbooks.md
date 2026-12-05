@@ -42,6 +42,10 @@ ommw playbook activate --id cumcm-2026-c -p ./proj   # 写 state/playbook.yaml
 reason / reuse_policy / must_recompute / candidates / matched_at。终态审计用它证明
 "判过命中"，而不是"声称用了某种思路"。
 
+用户直接点名某个剧本时用 `ommw playbook activate --id <id>`（不需要题面文本）：
+写出的 yaml 带 `forced: true`，表示"人工指定、无指纹证据"，审计时与自动命中可区分；
+`reuse_policy` 仍是 `structure-and-language-only`。
+
 ## 契约
 
 - 命中只复用**结构与语言**：问题解构顺序、建模主线、章节骨架、字数/图表预算、

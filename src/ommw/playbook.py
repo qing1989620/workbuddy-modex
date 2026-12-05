@@ -273,3 +273,40 @@ def list_playbooks(base: Path | None = None) -> list[dict[str, Any]]:
             "exists": p.path(reg.base).exists(),
         })
     return out
+
+def forced_activation(playbook_id: str, base: Path | None = None) -> dict[str, Any]:
+    """Explicit user choice: mark the playbook as hit without fingerprint evidence.
+
+    Still recorded honestly (`reason` says user-forced), so audits can tell an
+    automatic hit from a deliberate one.
+    """
+    reg = load_registry(base)
+    pb = reg.get(playbook_id)
+    if pb is None:
+        return {"mode": "common", "playbook": reg.fallback,
+                "label": "未找到剧本，回落公共骨架", "score": 0.0,
+                "threshold": reg.threshold, "strong_hits": [], "medium_hits": [],
+                "negative_hits": [], "explicit": False,
+                "reason": f"playbook '{playbook_id}' not found",
+                "playbook_file": str(reg.base / f"{reg.fallback}.md"),
+                "reuse_policy": "public-skeleton-only", "must_recompute": True,
+                "candidates": [], "matched_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    return {
+        "mode": "hit",
+        "playbook": pb.id,
+        "label": pb.label,
+        "score": 1.0,
+        "threshold": reg.threshold,
+        "strong_hits": [],
+        "medium_hits": [],
+        "negative_hits": [],
+        "explicit": True,
+        "forced": True,
+        "reason": "用户显式指定（无指纹打分；审计可见 forced=true）",
+        "playbook_file": str(pb.path(reg.base)),
+        "reuse_policy": "structure-and-language-only",
+        "must_recompute": True,
+        "note": "强制激活仍只复用结构/语言；数值、结论、图表数据一律重算。",
+        "candidates": [],
+        "matched_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
