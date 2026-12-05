@@ -85,6 +85,7 @@ class SectionStats:
     labels: list[str] = field(default_factory=list)
     refs: list[str] = field(default_factory=list)
     sections: int = 0
+    title: str = ""
     is_placeholder: bool = False
     ai_style_hits: list[str] = field(default_factory=list)
 
@@ -119,6 +120,9 @@ def analyze_text(name: str, text: str) -> SectionStats:
     st.labels = [m.group(1) for m in RE_LABEL.finditer(clean)]
     st.refs = [m.group(2) for m in RE_REF.finditer(clean)]
     st.sections = len(RE_SECTION.findall(clean))
+    _m = RE_SECTION.search(clean)
+    if _m:
+        st.title = re.sub(r"\\[a-zA-Z]+", "", _m.group(2)).strip()
     low = body_no_math.lower()
     st.is_placeholder = (
         PLACEHOLDER_PAT.search(clean) is not None and st.words < 40
@@ -164,8 +168,19 @@ def analyze_latex_dir(latex_dir: Path) -> dict:
     return {"sections": stats, "totals": totals}
 
 
-def classify_chapter(filename: str) -> str:
-    """Coarse chapter role used by gates: abstract|model|experiment|support."""
+TITLE_MODEL_HINTS = ("模型建立", "模型求解", "求解", "建模", "model")
+TITLE_EXPERIMENT_HINTS = ("评价", "讨论", "敏感性", "稳健", "结果", "检验",
+                          "evaluation", "result", "sensitiv", "robust")
+
+
+def classify_chapter(filename: str, title: str = "") -> str:
+    """Coarse chapter role used by gates: abstract|model|experiment|support.
+
+    Filename is only a hint: a paper may rename `results.tex` to
+    `evaluation.tex` while keeping the same role. When the filename is
+    inconclusive, fall back to the chapter title so the gates score content,
+    not file names.
+    """
     stem = Path(filename).stem.lower()
     if "abstract" in stem:
         return "abstract"
@@ -176,6 +191,12 @@ def classify_chapter(filename: str) -> str:
     if any(k in stem for k in ("experiment", "results", "sensitivity",
                                "validation", "robustness")):
         return "experiment"
+    low_title = (title or "").lower()
+    if low_title:
+        if any(k in low_title for k in TITLE_MODEL_HINTS):
+            return "model"
+        if any(k in low_title for k in TITLE_EXPERIMENT_HINTS):
+            return "experiment"
     return "support"
 
 

@@ -98,14 +98,16 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
     sections = analysis["sections"]
 
     def _role_words(role: str) -> int:
-        return sum(s.words for s in sections if classify_chapter(s.file) == role)
+        return sum(s.words for s in sections
+                   if classify_chapter(s.file, s.title) == role)
 
     def _gate(code_prefix: str) -> int:  # count findings whose code contains prefix
         return sum(1 for rep in reports.values() for f in rep.findings
                    if code_prefix.lower() in f.code.lower())
 
     model_words = _role_words("model")
-    n_model = max(1, sum(1 for s in sections if classify_chapter(s.file) == "model"))
+    n_model = max(1, sum(1 for s in sections
+                         if classify_chapter(s.file, s.title) == "model"))
 
     # 1 problem understanding (8): analysis/restatement chapters carry content
     pu = 8 * _clamp(_role_words("support") / (400 * 1), 0, 1)
@@ -114,7 +116,7 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
 
     # 2 mathematical formulation (15): equations across model chapters + notation
     eq_total = sum(s.display_equations + s.inline_math for s in sections
-                   if classify_chapter(s.file) == "model")
+                   if classify_chapter(s.file, s.title) == "model")
     notation_n = len((atomic.read_yaml(pp.notation_path) or {}).get("entries", []))
     mf = 15 * _clamp((eq_total / (4.0 * n_model)) * 0.75 + min(notation_n / 8, 1) * 0.25, 0, 1)
     sc.subscores.append(SubScore("mathematical_formulation", round(mf, 1), 15,
@@ -140,7 +142,8 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
 
     # 5 validation & robustness (10): sensitivity/robustness chapter content
     vr_words = sum(s.words for s in sections
-                   if any(k in Path(s.file).stem.lower()
+                   if classify_chapter(s.file, s.title) == "experiment"
+                   or any(k in Path(s.file).stem.lower()
                           for k in ("sensitivity", "robust", "validation")))
     vr = 10 * _clamp(vr_words / 350, 0, 1)
     sc.subscores.append(SubScore("validation_robustness", round(vr, 1), 10,

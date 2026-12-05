@@ -123,7 +123,7 @@ def placeholder_gate(pp: ProjectPaths) -> VerifyReport:
     rep = VerifyReport()
     analysis = analyze_latex_dir(pp.latex_dir)
     for s in analysis["sections"]:
-        role = classify_chapter(s.file)
+        role = classify_chapter(s.file, s.title)
         if s.is_placeholder and role in ("model", "experiment", "abstract"):
             sev = "CRITICAL" if role in ("model", "abstract") else "HIGH"
             rep.add(sev, "PLACEHOLDER_SECTION",
@@ -132,7 +132,7 @@ def placeholder_gate(pp: ProjectPaths) -> VerifyReport:
             rep.add("MEDIUM", "THIN_SECTION",
                     f"{s.file} looks like a stub (<25 effective words)", f"latex:{s.file}")
     totals = analysis["totals"]
-    n_model = sum(1 for s in analysis["sections"] if classify_chapter(s.file) == "model")
+    n_model = sum(1 for s in analysis["sections"] if classify_chapter(s.file, s.title) == "model")
     if n_model and totals["words"] < n_model * 250:
         rep.add("CRITICAL", "PAPER_CONTENT_INSUFFICIENT",
                 f"whole paper only {totals['words']} effective words for {n_model} "
@@ -151,7 +151,7 @@ def formula_sufficiency_gate(pp: ProjectPaths, contract: dict | None = None) -> 
     justified = set((contract.get("justified_low_formula_density") or []))
     analysis = analyze_latex_dir(pp.latex_dir)
     for s in analysis["sections"]:
-        if classify_chapter(s.file) != "model":
+        if classify_chapter(s.file, s.title) != "model":
             continue
         ch = Path(s.file).stem
         req = int((contract.get("min_display_equations") or {}).get(ch, MODEL_CH_MIN_EQUATIONS))
@@ -185,7 +185,7 @@ def visual_evidence_gate(pp: ProjectPaths, contract: dict | None = None) -> Veri
     figures = atomic.read_jsonl(pp.figures_index)
     tables = atomic.read_jsonl(pp.tables_index)
     analysis = analyze_latex_dir(pp.latex_dir)
-    model_files = [s for s in analysis["sections"] if classify_chapter(s.file) == "model"]
+    model_files = [s for s in analysis["sections"] if classify_chapter(s.file, s.title) == "model"]
     if not model_files:
         rep.add("HIGH", "NO_MODEL_CHAPTERS", "no core question chapters detected", "latex")
         return rep
