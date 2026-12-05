@@ -91,7 +91,7 @@ nodes:
     row: 7
     col: 2
   - id: settle
-    label: "实际结算\nC = Σ 计划购电×价 + Σ 紧急购电×5价"
+    label: "实际结算\n按实现价格回算费用"
     kind: branch
     row: 8
     col: 1
