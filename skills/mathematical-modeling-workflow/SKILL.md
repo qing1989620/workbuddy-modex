@@ -260,6 +260,7 @@ the final status block; never pretend an absent library was used.
 - `references/plot-library.md` — v1.1: plot-is-all-you-need 图库四阶段调用 + 兜底渲染
 - `references/flowchart.md` — v1.1: 结构图/流程图矢量渲染（模仿三张参考图）
 - `references/illustration-ppt.md` — v1.1: scientific-illustrator（PPT/WPS/draw.io 可编辑插图）
+- `references/style-guide-cumcm.md` — v1.1.1: CUMCM 格式排版与写作技巧（从 2026C 获奖样例逆向提炼：版式/数字/摘要分段/逐章句式/图表规范/自查清单）
 
 ## v1.0 nine-layer architecture (deterministic parts live in `src/ommw/`)
 
