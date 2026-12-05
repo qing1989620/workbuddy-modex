@@ -98,6 +98,16 @@ def abstract_gate(pp: ProjectPaths) -> VerifyReport:
                 "abstract contains no quantitative result", src)
     if not has_keywords:
         rep.add("MEDIUM", "ABSTRACT_NO_KEYWORDS", "no Keywords block found", src)
+    paras = [seg.strip() for seg in re.split(r"\n\s*\n", clean) if seg.strip()]
+    if re.search(r"[\u4e00-\u9fff]", clean) and len(paras) < 4:
+        rep.add("HIGH", "ABSTRACT_NOT_PARAGRAPHED",
+                f"abstract is {len(paras)} paragraph(s); CUMCM abstracts must be written "
+                "in sections (总纲 / 每问一段 / 特点 / 验证), one paragraph each", src)
+    per_question = re.findall(r"针对问题[一二三四五六1-9]", clean)
+    if re.search(r"[\u4e00-\u9fff]", clean) and per_question and len(set(per_question)) < len(per_question):
+        rep.add("HIGH", "ABSTRACT_QUESTION_PARAGRAPH_MERGED",
+                "per-question sentences (针对问题X) must each open their own paragraph, "
+                "not be joined into one block", src)
     generic = [p for p in ("建立数学模型进行求解", "建立模型并求解") if p in clean]
     if generic:
         rep.add("MEDIUM", "ABSTRACT_GENERIC_MODEL_PHRASE",
