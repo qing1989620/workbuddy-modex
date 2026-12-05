@@ -193,7 +193,24 @@ ommw paper-contract  # 初始化 state/paper-contract.yaml（每章公式下限�
 9. **空台账=空验证**：台账为空但论文报告数值/结论 → CRITICAL
    `EXPERIMENT_EVIDENCE_MISSING`；论文数字必须能回溯台账。
 10. **章节词数下限**：全篇有效词 < 模型章数×250 → `PAPER_CONTENT_INSUFFICIENT`
-    CRITICAL。词数只统计**散文**（公式/注释剔除）。
+   CRITICAL。词数只统计**散文**（公式/注释剔除）。
+11. **结构与篇幅对齐（v1.2 新增，来自 2026 C 题返工教训）**：交稿前必须对照
+   `references/style-guide-cumcm.md` §4.1 的实测骨架逐项核对——章节标题**逐字**
+   一致（一问题重述/二问题分析/三模型假设/四符号说明/五数据预处理与统一数据层
+   构建/六模型建立与问题求解/七模型评价与讨论/八结论），六章每问 3 小节
+   （骨架—求解—结果），正文 **28–30 页**（不含附录），结论章带五项汇总表，
+   AI 声明在结论之后、参考文献之前。自造章节名（如"实验设计与基线/计算结果/
+   模型评价与敏感性"）属于**结构性返工**，不是风格差异。
+
+### 结构对齐的自检命令
+
+```bash
+# 1) 章节起始页（与范文对照）
+grep -E "contentsline \{section\}" main.aux | sed -E 's/.*numberline \{[^}]*\}([^}]*)\}\{([0-9]+)\}.*/\2  \1/'
+# 2) 正文页数 = 参考文献起始页 − 1
+# 3) 每问三小节是否齐全（应为 4 问 × 3 节 = 12 个 subsubsection）
+grep -c "subsubsection{" sections/models.tex
+```
 
 模板：比赛模板经真实导入管线审计后进
 `templates/template-registry.json`（只读原件 + sha256；"verified" 仅在
