@@ -101,6 +101,13 @@ class PlotLibrary:
     """Read-only adapter over a plot-is-all-you-need checkout."""
 
     def __init__(self, root: Path | str | None = None, cfg: Any = None) -> None:
+        if cfg is None and root is None:
+            # keep the bare constructor useful: honour config.local.toml / env / vendor
+            try:
+                from ..config import load_config
+                cfg = load_config()
+            except Exception:  # pragma: no cover
+                cfg = None
         resolved = Path(root).expanduser() if root else (detect_plot_lib(cfg) if cfg is not None else None)
         self.root: Path | None = resolved if resolved and (Path(resolved) / "gallery").is_dir() else None
         self._cards: list[GalleryCard] | None = None
@@ -226,14 +233,15 @@ class PlotLibrary:
         seen: set[str] = set()
         out: list[GalleryCard] = []
         for p in purposes:
-            for c in self.search(purpose=p, limit=limit * 3):
+            for c in self.search(purpose=p, limit=10_000):
                 if c.id in seen:
                     continue
                 seen.add(c.id)
                 out.append(c)
-                if len(out) >= limit:
-                    return out
-        return out
+        # paper-friendly order: reusable recipes first, then moderate loudness (≈3)
+        # — the loudest gallery figures are rarely right for a competition paper.
+        out.sort(key=lambda c: (not c.has_recipe(), abs(c.loudness - 3), c.loudness))
+        return out[:limit]
 
     # -- recipes ----------------------------------------------------------
     def copy_recipe(self, card_id: str, dest_dir: Path) -> tuple[Path | None, str]:
