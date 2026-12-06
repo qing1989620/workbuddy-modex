@@ -9,6 +9,31 @@ OMMW versioning contract:
 - **MINOR**: new backward-compatible capability (new renderer, provider, competition profile).
 - **PATCH**: bug fix.
 
+## [1.1.2] - 2026-12-06
+
+### Added — 2026 C 题定稿经验回填
+- `knowledge_base/failure_cases/2026-c-final-build.md`：12 条定稿构建失败案例，
+  每条含症状/根因/处置/证据/验证——中文路径编译、台账追加、图被覆盖、
+  spec 被模板覆盖、章节文件名错位、旧 aux 页位、参考文献合并、WARN 取舍、
+  旧快照、审计计数、citations 依赖、表宽与重复段落。
+- `cumcm-2026-c.md` §9 **定稿实战补充**：页位以当前 PDF 为准（2/3/5/6/6/10/28/30，
+  AI 31、参考 32–33、附录 34–36）；复现顺序 `run_all → run_sensitivity →
+  extra_stats → make_paper_assets → make_figures → build_paper → package_all`；
+  台账只读、参考文献合并、门控 9 PASS + 1 WARN 的取舍。
+- 新增失败模式 9–12：重跑 `run_all.py` 污染台账、复现顺序颠倒覆盖图、
+  只改本地 flowchart spec、把 `work/submission/` 旧 PDF 当终稿。
+
+### Changed
+- 页数口径由 **28–30** 改为 **28–31**（目标 30–31）；交付清单改为定稿实测：
+  36 页 / 正文 31 / 13 图 + 34 个 table 环境 / 21 display + 497 inline /
+  20 条参考文献 / 53 条台账 / zip 97 文件。
+- `style-guide-cumcm.md` §4.1 页位表改为 2026 C 定稿实测；§5 图表计数修正；
+  §6 明确单一 `references.bib` + `unsrtnat` + 中文作者 `and` 后处理；
+  §7 自查清单新增复现顺序、图源、参考文献三项。
+- `SKILL.md` 硬规则 11：正文 28–31 页，页位以当前 PDF 逐页抽取为准，
+  不认 `paper/latex/output/main.aux` 旧快照。
+- `docs/latex.md`：补充中文路径 aux 写入失败与中文作者 `and` 两条排错。
+
 ## [1.1.1] - 2026-12-05
 
 ### Added — 结构与篇幅对齐（2026 C 题返工后沉淀）

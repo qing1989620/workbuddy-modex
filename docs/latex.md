@@ -68,6 +68,13 @@ ommw render -m latex             # 正式编译，解析 log（undefined refs/ci
 - 每张图必须被正文 `\ref` 引用，并在 `state/figures.jsonl` 登记。
 
 ## Troubleshooting
+- `! I can't write on file 'main.aux'` on a CJK path -> copy the project to an ASCII
+  temp dir (e.g. `/d/tmp/cumcm-rw`) and compile there; Windows `xelatex` cannot
+  reliably write aux files under 中文路径.
+- Chinese author names get an English `and` after `bibtex` -> post-process `main.bbl`
+  (`,\s+and\s+(?=[\u4e00-\u9fff])` -> `, `) and add
+  `\AtBeginEnvironment{thebibliography}{\raggedright}` so justified text does not
+  stretch CJK author names.
 - `LATEX:texlive FAIL` -> set `TEXLIVE_BIN` / `[latex] bin_dir`（或 `texlive_root`）.
 - `latex-check` 报 `! LaTeX Error: File 'ctexart.cls' not found` -> TeX Live 缺
   `ctex` 宏包：`tlmgr install ctex`（或用 `article` + `xeCJK` 的模板）。

@@ -198,9 +198,10 @@ ommw paper-contract  # 初始化 state/paper-contract.yaml（每章公式下限�
    `references/style-guide-cumcm.md` §4.1 的实测骨架逐项核对——章节标题**逐字**
    一致（一问题重述/二问题分析/三模型假设/四符号说明/五数据预处理与统一数据层
    构建/六模型建立与问题求解/七模型评价与讨论/八结论），六章每问 3 小节
-   （骨架—求解—结果），正文 **28–30 页**（不含附录），结论章带五项汇总表，
-   AI 声明在结论之后、参考文献之前。自造章节名（如"实验设计与基线/计算结果/
-   模型评价与敏感性"）属于**结构性返工**，不是风格差异。
+   （骨架—求解—结果），正文 **28–31 页**（目标 30–31；不含附录），结论章带五项
+   汇总表，AI 声明在结论之后、参考文献之前。页位以**当前 PDF 逐页抽取**为准，
+   不以 `paper/latex/output/main.aux` 等旧构建残留为准。自造章节名（如"实验设计
+   与基线/计算结果/模型评价与敏感性"）属于**结构性返工**，不是风格差异。
 
 ### 结构对齐的自检命令
 
@@ -277,8 +278,7 @@ the final status block; never pretend an absent library was used.
 - `references/plot-library.md` — v1.1: plot-is-all-you-need 图库四阶段调用 + 兜底渲染
 - `references/flowchart.md` — v1.1: 结构图/流程图矢量渲染（模仿三张参考图）
 - `references/illustration-ppt.md` — v1.1: scientific-illustrator（PPT/WPS/draw.io 可编辑插图）
-- `references/style-guide-cumcm.md` — v1.1.1: CUMCM 格式排版与写作技巧（从 2026C 获奖样例逆向提炼：版式规格/摘要分段/逐章句式/图表规范/排版自查清单）
-- `references/style-guide-cumcm.md` — v1.1.1: CUMCM 格式排版与写作技巧（从 2026C 获奖样例逆向提炼：版式/数字/摘要分段/逐章句式/图表规范/自查清单）
+- `references/style-guide-cumcm.md` — v1.1.2: CUMCM 格式排版与写作技巧（获奖样例 + 2026C 定稿实测：版式规格/数字/摘要分段/逐章句式/图表规范/页位表/排版自查清单）
 
 ## v1.0 nine-layer architecture (deterministic parts live in `src/ommw/`)
 
