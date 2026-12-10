@@ -23,7 +23,7 @@ from .paths import core_root
 @dataclass
 class LatexConfig:
     texlive_root: str = ""
-    bin_dir: str = ""  # e.g. D:/zhuomian_app/latex/texlive/2026/bin/windows
+    bin_dir: str = ""  # e.g. <texlive>/2026/bin/windows
     engine: str = "xelatex"
 
 
@@ -192,9 +192,11 @@ def detect_texlive_bin(cfg: Config) -> Path | None:
     if sys.platform.startswith("win"):
         candidates += [
             Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "TeX Live",
-            Path("D:/zhuomian_app/latex/texlive"),
             Path("C:/texlive"),
         ]
+        # Machine-specific roots come from the environment, never from source.
+        if os.environ.get("TEXLIVE_ROOT"):
+            candidates.insert(0, Path(os.environ["TEXLIVE_ROOT"]))
         # `tlmgr --version` location
     else:
         candidates += [Path("/usr/local/texlive"), Path("/usr"), Path("/opt/homebrew")]

@@ -91,10 +91,10 @@ jobs:
           import re, sys
           from pathlib import Path
           RE = re.compile(
-              r"(?:[A-Za-z]:\\(?:Users|Program Files|Windows|ProgramData)\\)"
+              r"(?<![A-Za-z])(?:[A-Za-z]:[/\\][^/\\\s]{1,60}[/\\])"
               r"|(?:/(?:Users|home)/[A-Za-z0-9._-]+/)"
           )
-          CORE_DIRS = ("src","skills","templates","providers","schemas","adapters","renderers")
+          CORE_DIRS = ("src","skills","templates","providers","schemas","adapters","renderers","knowledge_base")
           root = Path(".")
           offenders = []
           for d in CORE_DIRS:

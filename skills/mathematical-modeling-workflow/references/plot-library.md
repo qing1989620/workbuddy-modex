@@ -21,7 +21,7 @@ ommw vendor-fetch --only plot
 
 # 或在 config.local.toml 指定已有克隆
 # [visualization]
-# plot_lib_path = "D:/qing_zhuomian_/工作流/modex/vendor/plot-is-all-you-need"
+# plot_lib_path = "<repo>/vendor/plot-is-all-you-need"
 
 ommw doctor | grep VIZ        # VIZ:plotlib PASS 95 cards / 14 recipes
 ```
