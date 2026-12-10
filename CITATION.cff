@@ -4,7 +4,7 @@ message: "If you use OMMW in your work, please cite it as below."
 type: software
 authors:
   - alias: "OMMW Contributors"
-repository-code: "https://github.com/OMMW/ommw"
+repository-code: "https://github.com/qing1989620/workbuddy-modex"
 license: MIT
 version: "0.1.0"
 date-released: "2026-08-25"

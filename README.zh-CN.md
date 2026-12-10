@@ -43,7 +43,7 @@ ommw vendor-fetch --only illustration        # 加 --register-mcp 可写入 ~/.w
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/OMMW/ommw
+git clone https://github.com/qing1989620/workbuddy-modex
 cd ommw
 .\scripts\bootstrap.ps1
 ommw doctor
@@ -53,7 +53,7 @@ ommw smoke-test
 
 ### Linux / macOS (bash)
 ```bash
-git clone https://github.com/OMMW/ommw
+git clone https://github.com/qing1989620/workbuddy-modex
 cd ommw
 ./scripts/bootstrap.sh
 ommw doctor
