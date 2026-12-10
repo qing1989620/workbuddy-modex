@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ommw"
-version = "1.1.2"
+version = "1.2.0"
 description = "Open Mathematical Modeling Workflow: a portable, local-first, anti-hallucination workflow for competition mathematical modeling with LaTeX + Word dual output."
 readme = "README.md"
 license = "MIT"
@@ -47,9 +47,9 @@ dev = [
 ommw = "ommw.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/OMMW/ommw"
-Documentation = "https://github.com/OMMW/ommw/tree/main/docs"
-Issues = "https://github.com/OMMW/ommw/issues"
+Homepage = "https://github.com/qing1989620/workbuddy-modex"
+Documentation = "https://github.com/qing1989620/workbuddy-modex/tree/main/docs"
+Issues = "https://github.com/qing1989620/workbuddy-modex/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ommw"]

@@ -14,6 +14,11 @@ Gate inventory (upgrade spec §12-§52):
   - symbol_consistency_gate    SYMBOL_CONSISTENCY_CHECK
   - result_consistency_gate    RESULT_CONSISTENCY_CHECK
   - latex_layout_gate          LATEX_LAYOUT_AUDIT (log-based)
+  - typesetting_hygiene_gate   R-201..R-209 typographic regressions (duplicate QED,
+                               double reference heading, problem statement as a
+                               citation, pointer-only appendix, underline emphasis,
+                               unaligned keywords, notation-chapter summary,
+                               formula-sparse model chapter)
 
 Honesty rule: gates detect structure and linkage only. Mathematical
 correctness, model appropriateness and discussion quality remain the job of
@@ -35,11 +40,15 @@ from .density import (
     classify_chapter,
     strip_comments,
 )
+from .hygiene import typesetting_hygiene_gate
+from .style import run_style_gates
 
 # thresholds are conservative defaults; PaperContract may override per chapter
 ABSTRACT_MIN_WORDS_ZH = 160      # CJK chars ~ a real competition abstract
 ABSTRACT_MIN_WORDS_EN = 120
-MODEL_CH_MIN_EQUATIONS = 2       # below this + >150 words -> warning
+# Raised from 2 after a paper whose modeling chapters averaged 2 equations each
+# read as prose with decoration: 4 is the floor for "the model is written down".
+MODEL_CH_MIN_EQUATIONS = 4       # below this + >150 words -> warning
 WORDS_PER_EQ_ANOMALY = 800
 
 
@@ -369,7 +378,8 @@ def narrative_continuity_gate(pp: ProjectPaths) -> VerifyReport:
 
 def symbol_consistency_gate(pp: ProjectPaths) -> VerifyReport:
     rep = VerifyReport()
-    notation = atomic.read_yaml(pp.notation_path) or {}
+    # A project without state/notation.yaml must not crash the whole gate run.
+    notation = (atomic.read_yaml(pp.notation_path) if pp.notation_path.exists() else {}) or {}
     entries = notation.get("entries", []) if isinstance(notation, dict) else []
     if len(entries) >= 6:
         pass  # enough symbols to warrant a notation table; presence checked below
@@ -471,13 +481,10 @@ def latex_layout_gate(pp: ProjectPaths) -> VerifyReport:
 
 
 def _pdf_page_count(pdf: Path) -> int:
-    """Count pages in a PDF without external deps (best effort)."""
-    data = pdf.read_bytes()
-    n = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
-    if n <= 0:
-        m = re.findall(rb"/Count (\d+)", data)
-        n = max((int(x) for x in m), default=0)
-    return n
+    """Count pages in a PDF (see ommw.pdf: object streams break byte counting)."""
+    from ..pdf import pdf_page_count
+
+    return pdf_page_count(pdf)
 
 
 # ---------------------------------------------------------------------------
@@ -486,7 +493,7 @@ def _pdf_page_count(pdf: Path) -> int:
 
 def run_all_paper_gates(pp: ProjectPaths, contract: dict | None = None) -> dict[str, VerifyReport]:
     """Run every content gate; returns {gate_name: report}."""
-    return {
+    reports = {
         "abstract": abstract_gate(pp),
         "placeholder": placeholder_gate(pp),
         "formula_sufficiency": formula_sufficiency_gate(pp, contract),
@@ -497,7 +504,13 @@ def run_all_paper_gates(pp: ProjectPaths, contract: dict | None = None) -> dict[
         "symbol_consistency": symbol_consistency_gate(pp),
         "result_consistency": result_consistency_gate(pp),
         "latex_layout": latex_layout_gate(pp),
+        "typesetting_hygiene": typesetting_hygiene_gate(pp),
     }
+    # v0.3 style-conformance gates: emphasis rendering, table CJK stretch,
+    # references, appendix code coverage, structure-figure provenance, data
+    # chapter formulas, notation placement, body page budget.
+    reports.update(run_style_gates(pp, contract))
+    return reports
 
 
 CRITICAL_CODES = {

@@ -13,6 +13,12 @@ class FigureRecord(BaseModel):
     purpose: str = ""
     section: str = ""
     output: str = ""  # relative path to the figure file
+    # Provenance for reproducible re-rendering. A structure figure must name the
+    # renderer (backend) and the spec it came from, otherwise the style gate
+    # cannot tell a workflow-rendered diagram from a hand-drawn sketch.
+    backend: str = ""   # e.g. ommw.visualization.flowchart | matplotlib
+    spec: str = ""      # spec/notebook path the figure was rendered from
+    palette: str = ""   # named palette used by the renderer
 
 
 class TableRecord(BaseModel):

@@ -33,6 +33,11 @@ class CompetitionProfile(BaseModel):
 
     # Page budget: official rule wins (0 = unlimited / not specified).
     page_limit: int = 0
+    # What the limit counts: "body" = graded chapters only (CUMCM: 正文 ≤ N 页,
+    # abstract page separate, references/appendix unlimited); "total" = the PDF.
+    # Measuring a body limit against total pages makes a compliant paper look
+    # illegal, so the scope is explicit instead of assumed.
+    page_limit_scope: str = "total"
     page_limit_source: str = ""  # URL/rule id where the limit comes from
 
     abstract_rule: str = ""

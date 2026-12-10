@@ -91,6 +91,25 @@ PALETTES: dict[str, dict[str, str]] = {
         "arrow": "#222222",
         "grid": "#FFFFFF",
     },
+    # clean-white: the reviewer-preferred print style -- white fill, dark thin
+    # borders, dark text, no lavender/rounded "slide deck" look. Pair with
+    # plain=True so decision diamonds also become rectangles (R-209).
+    "clean-white": {
+        "ink": "#1F2937",
+        "primary": "#374151",
+        "primary_text": "#1F2937",
+        "body": "#FFFFFF",
+        "body_alt": "#9CA3AF",
+        "pale": "#FFFFFF",
+        "decision": "#FFFFFF",
+        "warm": "#FFFFFF",
+        "branch": "#FFFFFF",
+        "container": "#FFFFFF",
+        "container_edge": "#9CA3AF",
+        "note": "#FFFFFF",
+        "arrow": "#374151",
+        "grid": "#FFFFFF",
+    },
 }
 
 KIND_STYLE: dict[str, dict[str, str]] = {
@@ -419,15 +438,21 @@ def _pick_font() -> tuple[str | None, list[str]]:
 
 
 def render(spec: FlowSpec, output: Path, formats: tuple[str, ...] = ("png", "pdf"),
-           dpi: int = 300, transparent: bool = False) -> FlowOutcome:
-    """Render a FlowSpec. Returns an outcome; never raises."""
+           dpi: int = 300, transparent: bool = False,
+           plain: bool = False) -> FlowOutcome:
+    """Render a FlowSpec. Returns an outcome; never raises.
+
+    plain=True forces the clean-white palette and draws EVERY node -- including
+    decision diamonds and terminal pills -- as a straight-corner rectangle with a
+    dark thin border and dark text. Layout, labels and connectors are unchanged.
+    """
     errs = validate(spec)
     if errs:
         return FlowOutcome("INVALID", errors=errs)
     if not HAVE_MPL:
         return FlowOutcome("DEGRADED", errors=["matplotlib 未安装（pip install ommw[plot]）"])
 
-    pal = PALETTES[spec.palette]
+    pal = PALETTES["clean-white"] if plain else PALETTES[spec.palette]
     warnings: list[str] = []
     font, font_warn = _pick_font()
     warnings.extend(font_warn)
@@ -481,11 +506,13 @@ def render(spec: FlowSpec, output: Path, formats: tuple[str, ...] = ("png", "pdf
                              zorder=1)
             ax.add_patch(rect)
             if band_h:
+                band_face = "white" if plain else pal["primary"]
+                band_text = pal["ink"] if plain else pal["primary_text"]
                 ax.add_patch(Rectangle((x0, y1), x1 - x0, band_h,
-                                       facecolor=pal["primary"], edgecolor=pal["primary"],
+                                       facecolor=band_face, edgecolor=pal["primary"],
                                        linewidth=0.7, zorder=2))
                 ax.text((x0 + x1) / 2, y1 + band_h / 2, g.label, ha="center", va="center",
-                        fontsize=10.5, color=pal["primary_text"], fontweight="bold", zorder=3)
+                        fontsize=10.5, color=band_text, fontweight="bold", zorder=3)
             elif g.label:
                 ax.text((x0 + x1) / 2, y1 - 0.16, g.label, ha="center", va="center",
                         fontsize=9.5, color=pal["ink"], fontweight="bold", zorder=3)
@@ -498,23 +525,33 @@ def render(spec: FlowSpec, output: Path, formats: tuple[str, ...] = ("png", "pdf
             lw = 0.9 if n.kind != "note" else 0.7
             ls = (0, (4, 3)) if n.kind == "note" else "solid"
 
-            if n.kind in ("decision", "warm-decision"):
-                ax.add_patch(Polygon([(cx, cy + h / 2), (cx + w / 2, cy),
-                                      (cx, cy - h / 2), (cx - w / 2, cy)], closed=True,
-                                     facecolor=face, edgecolor=edge, linewidth=lw, zorder=4))
-            elif n.kind == "terminal":
-                ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h,
-                                            boxstyle=f"round,pad=0.0,rounding_size={min(h / 2, 0.30) * 0.9}",
-                                            facecolor=face, edgecolor=edge, linewidth=lw, zorder=4))
+            if plain:
+                # R-209: every node is a straight-corner white rectangle.
+                edge_plain = pal["container_edge"] if n.kind == "note" else pal["primary"]
+                ax.add_patch(Rectangle((cx - w / 2, cy - h / 2), w, h,
+                                       facecolor="white", edgecolor=edge_plain,
+                                       linewidth=lw, linestyle=ls, zorder=4))
+                ax.text(cx, cy, lay.lines[n.id], ha="center", va="center",
+                        fontsize=lay.fonts[n.id], color=pal["ink"],
+                        fontweight=st["weight"], linespacing=1.34, zorder=5)
             else:
-                r = 0.10 if n.kind not in ("header",) else 0.05
-                ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h,
-                                            boxstyle=f"round,pad=0.0,rounding_size={r}",
-                                            facecolor=face, edgecolor=edge, linewidth=lw,
-                                            linestyle=ls, zorder=4))
-            ax.text(cx, cy, lay.lines[n.id], ha="center", va="center",
-                    fontsize=lay.fonts[n.id], color=tcolor, fontweight=st["weight"],
-                    linespacing=1.34, zorder=5)
+                if n.kind in ("decision", "warm-decision"):
+                    ax.add_patch(Polygon([(cx, cy + h / 2), (cx + w / 2, cy),
+                                          (cx, cy - h / 2), (cx - w / 2, cy)], closed=True,
+                                         facecolor=face, edgecolor=edge, linewidth=lw, zorder=4))
+                elif n.kind == "terminal":
+                    ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h,
+                                                boxstyle=f"round,pad=0.0,rounding_size={min(h / 2, 0.30) * 0.9}",
+                                                facecolor=face, edgecolor=edge, linewidth=lw, zorder=4))
+                else:
+                    r = 0.10 if n.kind not in ("header",) else 0.05
+                    ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h,
+                                                boxstyle=f"round,pad=0.0,rounding_size={r}",
+                                                facecolor=face, edgecolor=edge, linewidth=lw,
+                                                linestyle=ls, zorder=4))
+                ax.text(cx, cy, lay.lines[n.id], ha="center", va="center",
+                        fontsize=lay.fonts[n.id], color=tcolor, fontweight=st["weight"],
+                        linespacing=1.34, zorder=5)
             if n.mark:
                 ax.text(cx + w / 2 - 0.07, cy + h / 2 - 0.05, n.mark, ha="right", va="top",
                         fontsize=8, color=pal["primary"], fontweight="bold", zorder=6)
@@ -741,12 +778,12 @@ def demo_spec() -> dict[str, Any]:
 
 
 def render_file(spec_path: Path, output: Path, formats: tuple[str, ...] = ("png", "pdf"),
-                dpi: int = 300) -> FlowOutcome:
+                dpi: int = 300, plain: bool = False) -> FlowOutcome:
     try:
         spec = load_spec_file(spec_path)
     except Exception as exc:
         return FlowOutcome("INVALID", errors=[f"{type(exc).__name__}: {exc}"])
-    return render(spec, output, formats=formats, dpi=dpi)
+    return render(spec, output, formats=formats, dpi=dpi, plain=plain)
 
 
 def style_summary() -> dict[str, Any]:

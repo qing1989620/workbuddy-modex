@@ -65,6 +65,18 @@ class PaperContract(BaseModel):
     justified_low_formula_density: list[str] = Field(default_factory=list)
     justified_no_visual: list[str] = Field(default_factory=list)
 
+    # --- v0.3 style contract (see paper/style.py) ---------------------------
+    emphasis_style: str = "bold"              # bold | italic | any
+    min_references: int = 15                  # hard floor
+    reference_target: int = 20                # CUMCM expectation
+    reference_mix: str = "mixed"              # mixed | zh | en | any
+    require_appendix_code: bool = True
+    min_appendix_code_blocks: int = 1         # per modeling chapter
+    min_data_equations: int = 3               # preprocessing chapter is modeling too
+    max_body_pages: int = 0                   # 0 = inherit from competition profile
+    text_width_cm: float = 16.0               # A4 - 2 x 2.5 cm margins
+    tabcolsep_pt: float = 4.0                 # CUMCM preamble default
+
     def gate_options(self) -> dict:
         """Flatten into the options dict consumed by paper.gates."""
         return {
@@ -73,6 +85,16 @@ class PaperContract(BaseModel):
             "justified_no_visual": self.justified_no_visual,
             "requires_experiments": any(q.requires_experiments for q in self.questions)
             if self.questions else True,
+            "emphasis_style": self.emphasis_style,
+            "min_references": self.min_references,
+            "reference_target": self.reference_target,
+            "reference_mix": self.reference_mix,
+            "require_appendix_code": self.require_appendix_code,
+            "min_appendix_code_blocks": self.min_appendix_code_blocks,
+            "min_data_equations": self.min_data_equations,
+            "max_body_pages": self.max_body_pages,
+            "text_width_cm": self.text_width_cm,
+            "tabcolsep_pt": self.tabcolsep_pt,
         }
 
 

@@ -90,3 +90,53 @@ branch / note / terminal / choice；`row/col` 是格点（从 0 起，`col` 不�
 - 要**期刊级机理图/示意图**（有渐变、有图标、要可编辑对象）→ `references/illustration-ppt.md`。
 - 要**可复现、可 diff、进 LaTeX 的结构图** → 本文件。
 - 同一个图不要两处都画：先定"这张图属于哪一类"，再选工具。
+
+## 图源登记：让"这张图是渲染器画的"变成可检事实（v0.3）
+
+事故：框架图被手搓成七个圆角框 + 斜箭头（`matplotlib` patch），既没有模板的分层
+标题带，也没有正交布线，配色还和正文脱节。评审一句"这个流程图真丑"就是全部代价。
+根因不是不会画，而是**图台账里没写是谁画的**，所以没有任何检查能发现它被换掉。
+
+现在结构图必须登记溯源（`paper/style.py::figure_source_gate`）：
+
+```bash
+ommw flowchart --spec work/code/framework_flowchart.yaml \
+  --out work/paper/latex/figures/framework \
+  --register F-002 --caption "四问递进的总体框架" --section problem-analysis \
+  --project work
+```
+
+- 已渲染好、只想补登记：加 `--register-only`（不重渲染，只写台账）。
+- 自定义色板由项目在运行时注册（`flow.PALETTES["nipt-greenblue"] = {...}`）时，
+  登记用 `--palette nipt-greenblue` 记录实际用色；`--register-only` 允许未知色板名
+  （它只影响渲染，不影响登记）。
+- 台账记录字段：`generator="ommw flowchart"`、`backend="ommw.visualization.flowchart"`、
+  `spec=<spec 相对路径>`、`palette=<色板名>`、`output=<pdf 相对路径>`。
+
+门禁后果：
+
+| 情形 | 结果 |
+|---|---|
+| 标题/文件名含 框架/流程/技术路线/结构图/framework，但 `generator`/`backend` 不是 flowchart | HIGH `STRUCTURE_FIGURE_NOT_FROM_WORKFLOW`（并在 `visualization` 评分项扣分） |
+| 任何图缺 `generator` | MEDIUM `FIGURE_WITHOUT_GENERATOR`（溯源不可验） |
+| 出自 flowchart 但没记 `spec` | LOW `FLOWCHART_SPEC_NOT_RECORDED`（无法复现重渲染） |
+
+## 换色：只改 spec / 运行时注入，不改渲染器
+
+模板自带 `cumcm-lavender`、`academic-blue`、`mono`、`clean-white`。要绿蓝双色时在项目
+脚本里注入自定义 palette 再赋给 spec，**不要**去改 `flowchart.py` 的默认配色：
+
+```python
+flow.PALETTES["nipt-greenblue"] = {
+    "ink": "#17324D", "primary": "#1E6B52", "primary_text": "#FFFFFF",
+    "body": "#DCEFE9", "body_alt": "#D6E4F0", "pale": "#F1F8F6",
+    "decision": "#D8EBF5", "warm": "#FCE8D5", "branch": "#E3F1E8",
+    "container": "#F5FAF9", "container_edge": "#9DBCB4", "note": "#EEF3F2",
+    "arrow": "#2F4858", "grid": "#FFFFFF",
+}
+spec = flow.load_spec_file(Path(__file__).parent / "framework_flowchart.yaml")
+spec.palette = "nipt-greenblue"
+flow.render(spec, FIG / "framework", formats=("pdf", "png"), dpi=300)
+```
+
+登记时把 `palette="nipt-greenblue"` 一并写入台账，避免"图上是绿蓝、台账写 lavender"。

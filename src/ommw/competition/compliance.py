@@ -95,10 +95,17 @@ def compliance_gate(pp: ProjectPaths, profile: CompetitionProfile) -> VerifyRepo
     if limit:
         pdf = pp.latex_dir / "output" / "main.pdf"
         if pdf.exists():
+            scope = getattr(profile, "page_limit_scope", "total")
             n = _pdf_pages(pdf)
+            if scope == "body":
+                from ..pdf import body_page_span
+
+                span = body_page_span(pp.latex_dir)
+                if span:
+                    n = span[1] - span[0] + 1
             if n > limit:
                 rep.add("HIGH", "page-limit",
-                        f"paper has {n} pages, limit is {limit}", str(pdf))
+                        f"paper has {n} {scope} pages, limit is {limit}", str(pdf))
         else:
             rep.add("MEDIUM", "page-limit-unchecked",
                     "page limit set but no built PDF to measure", "")
@@ -131,12 +138,10 @@ def compliance_gate(pp: ProjectPaths, profile: CompetitionProfile) -> VerifyRepo
 
 
 def _pdf_pages(pdf_path) -> int:
-    try:
-        data = pdf_path.read_bytes()
-        # Count "/Type /Page" occurrences (not /Pages) — heuristic but deterministic.
-        return data.count(b"/Type /Page") - data.count(b"/Type /Pages")
-    except Exception:
-        return -1
+    """Real page count; the old byte-pattern counter returned 0 on modern PDFs."""
+    from ..pdf import pdf_page_count
+
+    return pdf_page_count(pdf_path)
 
 
 def _looks_like_personal_info(text: str) -> bool:

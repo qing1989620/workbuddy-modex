@@ -72,6 +72,7 @@ def build_profile(det: CompetitionDetect, *, official_sources: list[str] | None 
         return CompetitionProfile(
             competition="cumcm", year=det.year, problem=det.problem, mode=det.mode,
             language="zh", page_limit=page_limit or 20,
+            page_limit_scope="body",
             page_limit_source="cumcm official (fetch to verify)",
             reference_rule="GB/T 7714 style encouraged",
             ai_policy=ai_policy or "declare AI tool usage",

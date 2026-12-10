@@ -54,6 +54,22 @@ def _expect(pp: ProjectPaths, code: str, check: str = "research_verify") -> dict
     return {"passed": found, "detail": f"expected {code}; {'caught' if found else 'MISSED'}"}
 
 
+def _expect_hygiene(pp: ProjectPaths, code: str) -> dict:
+    """Assert the typesetting-hygiene gate catches a specific defect code."""
+    from ..paper import run_all_paper_gates
+
+    reports = run_all_paper_gates(pp)
+    found = any(f.code == code for r in reports.values() for f in r.findings)
+    return {"passed": found, "detail": f"expected {code}; {'caught' if found else 'MISSED'}"}
+
+
+def _hygiene_project(name: str) -> ProjectPaths:
+    pp = _mk_project(Path(".") / ".build" / "bench" / name)
+    for old in (pp.latex_dir / "sections").glob("*.tex"):
+        old.unlink()
+    return pp
+
+
 def case_fake_citation() -> dict:
     pp = _mk_project(Path(".") / ".build" / "bench" / "fake-cite")
     atomic.append_jsonl(pp.claims_path, Claim(
@@ -173,6 +189,111 @@ def case_model_simple_over_complex() -> dict:
     return {"passed": len(plans) <= 3, "detail": f"simple problem -> {len(plans)} experiments (not soup)"}
 
 
+# ---------------------------------------------------------------------------
+# Typesetting hygiene regressions (R-201..R-208): defects a reviewer caught.
+# ---------------------------------------------------------------------------
+
+def case_duplicate_qed() -> dict:
+    pp = _hygiene_project("hyg-duplicate-qed")
+    (pp.latex_dir / "sections" / "05_models.tex").write_text(
+        "\\begin{theorem}T\\end{theorem}\n"
+        "\\begin{proof}Body.\\,$\\square$\\end{proof}\n", encoding="utf-8")
+    return _expect_hygiene(pp, "DUPLICATE_QED_SYMBOL")
+
+
+def case_problem_statement_as_bib() -> dict:
+    pp = _hygiene_project("hyg-problem-bib")
+    (pp.latex_dir / "sections" / "10_refs.tex").write_text(
+        "\\begin{thebibliography}{9}\n"
+        "\\bibitem{ref99} 2026 年高教社杯全国大学生数学建模竞赛 B 题: 赛题原文.\n"
+        "\\end{thebibliography}\n", encoding="utf-8")
+    return _expect_hygiene(pp, "PROBLEM_STATEMENT_AS_BIB")
+
+
+def case_appendix_pointer_only() -> dict:
+    pp = _hygiene_project("hyg-appendix-pointer")
+    (pp.latex_dir / "sections" / "11_appendix.tex").write_text(
+        "\\appendix\n\\section{附录}\n完整代码见源码目录，请自行查阅。\n", encoding="utf-8")
+    return _expect_hygiene(pp, "APPENDIX_POINTER_ONLY")
+
+
+def case_underline_emphasis() -> dict:
+    pp = _hygiene_project("hyg-underline")
+    (pp.latex_dir / "sections" / "05_models.tex").write_text(
+        "\\underline{关键结论}必须成立。\n", encoding="utf-8")
+    return _expect_hygiene(pp, "UNDERLINE_EMPHASIS")
+
+
+def case_duplicate_reference_heading() -> dict:
+    pp = _hygiene_project("hyg-dup-ref-heading")
+    (pp.latex_dir / "sections" / "10_refs.tex").write_text(
+        "\\section{参考文献}\n\\begin{thebibliography}{9}\n\\bibitem{a} X.\n"
+        "\\end{thebibliography}\n", encoding="utf-8")
+    return _expect_hygiene(pp, "DUPLICATE_REFERENCE_HEADING")
+
+
+def case_keywords_not_left_aligned() -> dict:
+    pp = _hygiene_project("hyg-keywords")
+    (pp.latex_dir / "sections" / "abstract.tex").write_text(
+        "摘要正文。\n\n\\textbf{关键词：}纯方位定位；覆盖半径\n", encoding="utf-8")
+    return _expect_hygiene(pp, "KEYWORDS_NOT_LEFT_ALIGNED")
+
+
+# ---------------------------------------------------------------------------
+# Style-conformance regressions (v0.3): layout/reference/provenance defects a
+# reviewer caught in a shipped paper (see paper/style.py origin table).
+# ---------------------------------------------------------------------------
+
+def case_structure_figure_hand_drawn() -> dict:
+    pp = _hygiene_project("sty-hand-flowchart")
+    atomic.append_jsonl(pp.figures_index, {
+        "figure_id": "F-002", "caption": "四问递进的总体框架",
+        "generator": "code/sketch.py", "output": "figures/framework.pdf"})
+    return _expect_hygiene(pp, "STRUCTURE_FIGURE_NOT_FROM_WORKFLOW")
+
+
+def case_data_chapter_without_formulas() -> dict:
+    pp = _hygiene_project("sty-data-no-formula")
+    (pp.latex_dir / "sections" / "data.tex").write_text(
+        "\\section{数据预处理与统一数据层构建}\n"
+        + "清洗按三步执行，缺失值丢弃、单位换算与阈值标注均以文字说明。" * 15 + "\n",
+        encoding="utf-8")
+    return _expect_hygiene(pp, "DATA_CHAPTER_NO_FORMULA")
+
+
+def case_table_cjk_stretched() -> dict:
+    pp = _hygiene_project("sty-table-stretch")
+    (pp.latex_dir / "sections" / "data.tex").write_text(
+        "\\section{数据表}\n\\begin{tabular}{p{3cm}p{3cm}}\n模块 & 四组时点 \\\\\n"
+        "\\end{tabular}\n", encoding="utf-8")
+    return _expect_hygiene(pp, "CJK_STRETCHED_IN_FIXED_COLUMN")
+
+
+def case_reference_monolingual() -> dict:
+    pp = _hygiene_project("sty-ref-monolingual")
+    bib = pp.latex_dir / "bibliography"
+    bib.mkdir(parents=True, exist_ok=True)
+    (bib / "refs.bib").write_text(
+        "@article{a, author={A. Smith}, title={T}, journal={J}, year={2020}}\n"
+        "@article{b, author={B. Jones}, title={U}, journal={K}, year={2021}}\n",
+        encoding="utf-8")
+    (pp.latex_dir / "sections" / "05_models.tex").write_text(
+        "\\section{模型}\n\\cite{a,b}\n", encoding="utf-8")
+    return _expect_hygiene(pp, "REFERENCE_MONOLINGUAL")
+
+
+def case_appendix_code_not_per_question() -> dict:
+    pp = _hygiene_project("sty-appendix-coverage")
+    (pp.latex_dir / "sections" / "05_models.tex").write_text(
+        "\\section{模型建立与问题求解}\n正文。\n", encoding="utf-8")
+    (pp.latex_dir / "sections" / "06_q1.tex").write_text(
+        "\\section{问题一}\n正文。\n", encoding="utf-8")
+    (pp.latex_dir / "sections" / "11_appendix.tex").write_text(
+        "\\appendix\n\\section{附录}\n\\begin{lstlisting}\nprint(1)\n\\end{lstlisting}\n",
+        encoding="utf-8")
+    return _expect_hygiene(pp, "APPENDIX_CODE_COVERAGE")
+
+
 NEGATIVE_CASES: list[BenchmarkCase] = [
     BenchmarkCase("NEG-001", "citation", "fake citation must be detected", case_fake_citation),
     BenchmarkCase("NEG-002", "results", "orphan number must be detected", case_wrong_result_number),
@@ -187,4 +308,20 @@ NEGATIVE_CASES: list[BenchmarkCase] = [
     BenchmarkCase("NEG-011", "compliance", "LIVE contest solution search must be blocked", case_live_contest_search_block),
     BenchmarkCase("NEG-012", "overengineering", "simple problem must not get algorithm soup", case_anti_overengineering),
     BenchmarkCase("NEG-013", "model-selection", "simple model preferred over soup", case_model_simple_over_complex),
+    BenchmarkCase("NEG-014", "typesetting", "duplicate QED box in proof must be caught", case_duplicate_qed),
+    BenchmarkCase("NEG-015", "typesetting", "problem statement as reference must be caught", case_problem_statement_as_bib),
+    BenchmarkCase("NEG-016", "typesetting", "pointer-only appendix must be caught", case_appendix_pointer_only),
+    BenchmarkCase("NEG-017", "typesetting", "underline emphasis must be caught", case_underline_emphasis),
+    BenchmarkCase("NEG-018", "typesetting", "duplicate reference heading must be caught", case_duplicate_reference_heading),
+    BenchmarkCase("NEG-019", "typesetting", "unaligned keywords must be caught", case_keywords_not_left_aligned),
+    BenchmarkCase("NEG-020", "style", "hand-drawn framework figure must be caught",
+                  case_structure_figure_hand_drawn),
+    BenchmarkCase("NEG-021", "style", "preprocessing chapter without formulas must be caught",
+                  case_data_chapter_without_formulas),
+    BenchmarkCase("NEG-022", "style", "CJK stretched in a justified column must be caught",
+                  case_table_cjk_stretched),
+    BenchmarkCase("NEG-023", "style", "monolingual reference list must be caught",
+                  case_reference_monolingual),
+    BenchmarkCase("NEG-024", "style", "appendix code without per-question coverage must be caught",
+                  case_appendix_code_not_per_question),
 ]

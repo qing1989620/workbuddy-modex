@@ -168,8 +168,9 @@ If a renderer is unavailable, the Research Core stays valid; mark
 运行方式（对 `state/` + `paper/latex/` + `paper/word/` 一体化判定）：
 
 ```
-ommw audit-paper     # 9 类内容门 + 密度报告，落盘 audits/；有 CRITICAL 则 exit 1
+ommw audit-paper     # 内容门 + 密度报告，落盘 audits/；有 CRITICAL 则 exit 1
 ommw quality-gate    # 12 维 100 分评分卡；critical 一票否决 => BLOCKED
+ommw style-check     # 8 类样式合规门（下划线/表格/文献/附录/图源/数据章公式/符号/页数）
 ommw paper-contract  # 初始化 state/paper-contract.yaml（每章公式下限等）
 ```
 
@@ -177,7 +178,8 @@ ommw paper-contract  # 初始化 state/paper-contract.yaml（每章公式下限�
 
 1. **摘要硬门**：双格式摘要同时缺失 = `ABSTRACT_MISSING` CRITICAL，论文直接
    BLOCKED，任何后续步骤不得继续（缺失=CRITICAL FAILURE）。
-2. **公式充分性**：模型章须满足 contract 的 `min_display_equations`（默认 2）；
+2. **公式充分性**：模型章须满足 contract 的 `min_display_equations`（默认 **4**）；
+   数据预处理章至少 3 个公式（`DATA_CHAPTER_NO_FORMULA`）；
    公式堆砌（>40 个 display 且散文 <200 词）标记 `FORMULA_INFLATION_SUSPECTED`。
 3. **可视证据**：每个核心问题章至少 1 个图/表/算法资产；全篇 0 资产 =
    `PAPER_WITHOUT_VISUALS` CRITICAL。
@@ -198,17 +200,33 @@ ommw paper-contract  # 初始化 state/paper-contract.yaml（每章公式下限�
    `references/style-guide-cumcm.md` §4.1 的实测骨架逐项核对——章节标题**逐字**
    一致（一问题重述/二问题分析/三模型假设/四符号说明/五数据预处理与统一数据层
    构建/六模型建立与问题求解/七模型评价与讨论/八结论），六章每问 3 小节
-   （骨架—求解—结果），正文 **28–31 页**（目标 30–31；不含附录），结论章带五项
+   （骨架—求解—结果），正文 **≤30 页**（目标 28–30；不含摘要页/参考文献/附录，由 `body_page_span` 实测），结论章带五项
    汇总表，AI 声明在结论之后、参考文献之前。页位以**当前 PDF 逐页抽取**为准，
    不以 `paper/latex/output/main.aux` 等旧构建残留为准。自造章节名（如"实验设计
    与基线/计算结果/模型评价与敏感性"）属于**结构性返工**，不是风格差异。
+
+12. **样式合规（v0.3 新增，来自 2025 C 题评审返修教训）**：交稿前必跑
+    `ommw style-check -p work`，八门须全 PASS：
+    `style_emphasis`（`ulem` 无 `normalem` 会让 `\emph` 渲染成下划线；正文强调只用
+    `\textbf`，建模章重点术语要加粗）、`style_tables`（窄列用 `L{}` 左对齐，不许把
+    中文拉成「四 组 时 点」；表宽 ≤ 正文块）、`style_references`（≥15 条、目标 20 条、
+    中英混排、**不得引用组委会/竞赛章程/论文格式规范**、bib 条目必须被 `\cite`）、
+    `style_appendix`（附录按问题逐条给核心代码，不能只写"见支撑材料"）、
+    `style_figures`（框架/流程图必须由 `ommw flowchart` 渲染并 `--register` 登记
+    `backend/spec/palette`）、`style_data_formula`、`style_notation`（符号表独立成章、
+    排在模型章之前）、`style_pages`（按正文跨度判页数）。
+    规则来源与阈值见 `docs/style-conformance.md` 与
+    `references/style-guide-cumcm.md` §0「铁律 → 门禁代码」。
+
 
 ### 结构对齐的自检命令
 
 ```bash
 # 1) 章节起始页（与范文对照）
 grep -E "contentsline \{section\}" main.aux | sed -E 's/.*numberline \{[^}]*\}([^}]*)\}\{([0-9]+)\}.*/\2  \1/'
-# 2) 正文页数 = 参考文献起始页 − 1
+# 2) 正文页数（按实测跨度，不信 aux 减一）
+ommw style-check -p work          # 看 style_pages / BODY_PAGES 那行
+#    python -c "from ommw.pdf import body_page_span" 也能量出 (start, end, method)
 # 3) 每问三小节是否齐全（应为 4 问 × 3 节 = 12 个 subsubsection）
 grep -c "subsubsection{" sections/models.tex
 ```
@@ -278,7 +296,8 @@ the final status block; never pretend an absent library was used.
 - `references/plot-library.md` — v1.1: plot-is-all-you-need 图库四阶段调用 + 兜底渲染
 - `references/flowchart.md` — v1.1: 结构图/流程图矢量渲染（模仿三张参考图）
 - `references/illustration-ppt.md` — v1.1: scientific-illustrator（PPT/WPS/draw.io 可编辑插图）
-- `references/style-guide-cumcm.md` — v1.1.2: CUMCM 格式排版与写作技巧（获奖样例 + 2026C 定稿实测：版式规格/数字/摘要分段/逐章句式/图表规范/页位表/排版自查清单）
+- `docs/style-conformance.md` — v1.2: 八门样式合规门（阈值 / 为何不是普通 lint / 图源登记）
+- `references/style-guide-cumcm.md` — v1.2: §0「铁律 → 门禁代码」+ 版式/数字/摘要/逐章句式/图表/自查清单（v1.1.2 起累积）
 
 ## v1.0 nine-layer architecture (deterministic parts live in `src/ommw/`)
 

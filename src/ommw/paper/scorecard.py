@@ -152,7 +152,8 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
     # 6 visualization (10): visual assets minus coupling failures
     assets = totals["visual_assets"] + totals["tables"]
     coupling_pen = _gate("FIGURE_NOT_REFERENCED") + _gate("TABLE_NOT_REFERENCED") \
-        + _gate("ORPHAN_FIGURE") + _gate("VISUAL_EVIDENCE_INSUFFICIENT")
+        + _gate("ORPHAN_FIGURE") + _gate("VISUAL_EVIDENCE_INSUFFICIENT") \
+        + _gate("STRUCTURE_FIGURE_NOT_FROM_WORKFLOW")
     viz = 10 * _clamp(assets / 6, 0, 1) - min(coupling_pen * 1.5, 5)
     viz = _clamp(viz, 0, 10)
     sc.subscores.append(SubScore("visualization", round(viz, 1), 10,
@@ -176,11 +177,14 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
     sc.subscores.append(SubScore("narrative_coherence", round(nc, 1), 8,
                                  f"backbone={'yes' if nb_ok else 'NO'}, continuity warnings={nc_warn}"))
 
-    # 9 writing quality (5): AI-style phrase hits across body
+    # 9 writing quality (5): AI-style phrase hits across body + typographic misuse
     ai_hits = len(totals.get("ai_style_hits", []))
-    wq = _clamp(5 - ai_hits * 1.5, 0, 5)
+    typo_hits = (_gate("UNDERLINE_EMPHASIS") + _gate("UNDERBRACE_CALLOUT")
+                 + _gate("KEYWORDS_NOT_LEFT_ALIGNED") + _gate("NOTATION_CHAPTER_HAS_SUMMARY"))
+    wq = _clamp(5 - ai_hits * 1.5 - typo_hits * 0.5, 0, 5)
     sc.subscores.append(SubScore("writing_quality", round(wq, 1), 5,
-                                 f"AI-style phrases present: {totals.get('ai_style_hits', []) or 'none'}"))
+                                 f"AI-style phrases present: {totals.get('ai_style_hits', []) or 'none'}, "
+                                 f"typographic misuse={typo_hits}"))
 
     # 10 reproducibility (5): code dir + experiment hashes
     code_files = list(pp.code_dir.rglob("*")) if pp.code_dir.exists() else []
@@ -192,17 +196,26 @@ def score_paper(pp: ProjectPaths) -> Scorecard:
     # 11 citation integrity (3)
     sources = atomic.read_jsonl(pp.sources_path)
     unverified = sum(1 for s in sources if s.get("verification") == "UNVERIFIED")
-    ci = _clamp(3 * _clamp(len(sources) / 3, 0, 1) - unverified * 1.5, 0, 3)
+    ref_bad = sum(1 for f in reports["style_references"].findings
+                  if f.severity in ("HIGH", "CRITICAL"))
+    ci = _clamp(3 * _clamp(len(sources) / 3, 0, 1) - unverified * 1.5 - ref_bad * 0.5, 0, 3)
     sc.subscores.append(SubScore("citation_integrity", round(ci, 1), 3,
-                                 f"sources={len(sources)}, unverified={unverified}"))
+                                 f"sources={len(sources)}, unverified={unverified}, "
+                                 f"reference defects={ref_bad}"))
 
-    # 12 latex presentation (4): compile ok + layout findings
+    # 12 latex presentation (4): compile ok + layout findings + structural defects
     pdf = pp.latex_dir / "output" / "main.pdf"
     layout_bad = sum(1 for r in reports["latex_layout"].findings
                      if r.severity in ("HIGH", "CRITICAL"))
-    lp = (2.0 if pdf.exists() else 0) + _clamp(2 - layout_bad, 0, 2)
+    structural_bad = (_gate("DUPLICATE_QED_SYMBOL") + _gate("DUPLICATE_REFERENCE_HEADING")
+                      + _gate("PROBLEM_STATEMENT_AS_BIB") + _gate("APPENDIX_POINTER_ONLY")
+                      + _gate("APPENDIX_WITHOUT_CODE")
+                      + sum(1 for g, r in reports.items() if g.startswith("style_")
+                            for f in r.findings if f.severity in ("HIGH", "CRITICAL")))
+    lp = (2.0 if pdf.exists() else 0) + _clamp(2 - layout_bad - structural_bad * 0.5, 0, 2)
     sc.subscores.append(SubScore("latex_presentation", round(lp, 1), 4,
-                                 f"pdf={'yes' if pdf.exists() else 'NO'}, layout HIGH/CRITICAL={layout_bad}"))
+                                 f"pdf={'yes' if pdf.exists() else 'NO'}, layout HIGH/CRITICAL={layout_bad}, "
+                                 f"structural defects={structural_bad}"))
 
     sc.finalize()
     return sc

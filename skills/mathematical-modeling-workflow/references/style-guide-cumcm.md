@@ -4,6 +4,32 @@
 > （`paper_source/`：cumcmthesis 类 + cumcm2026 样式 + paper_style_adjustments）。
 > 本文提炼的是**格式规格、排版参数与写作句式**；数值与结论一律不得复用。
 
+
+---
+
+## 0. 铁律：一次评审骂过的事，不再犯（v0.3 门禁映射）
+
+下面 8 条全部由 `ommw style-check` 机械检查（`paper/style.py`），FAIL 会让
+`quality-gate` 扣分、`final-audit` 报 HIGH。写作前先读一遍，出 PDF 前跑一次。
+
+| 铁律 | 为什么 | 门 / 代码 |
+|---|---|---|
+| **强调只用加粗，不用下划线** | 类文件加载 `ulem`，`\emph` 会渲染成下划线；评审看到满篇横线会以为链接 | `style_emphasis` / `EMPH_AS_UNDERLINE_RISK`、`NO_BOLD_KEY_TERMS` |
+| **建模章公式要密**，数据预处理章 тоже | "一章没有公式"等于把建模写成流水账；清洗口径本身就是函数变换 | `formula_sufficiency`（阈值 4）、`style_data_formula` / `DATA_CHAPTER_NO_FORMULA` |
+| **表格窄列里不许有中文两端对齐** | `p{}` 定宽列中的中文会被拉成"四 组 时 点"，列宽超 16 cm 还会 overfull | `style_tables` / `CJK_STRETCHED_IN_FIXED_COLUMN`、`TABLE_OVERFLOW` |
+| **参考文献 ~20 条，中英混排，不引组委会文件** | 全英文清单 = 没读国内领域文献；竞赛规则不是学术来源 | `style_references` / `REFERENCE_TOO_FEW`、`REFERENCE_MONOLINGUAL`、`OFFICIAL_NOTICE_CITED` |
+| **附录放各问主程序代码，不放"见支撑材料"** | 评审要能在论文里读到 Q1–Q4 的核心例程 | hygiene R-204、`style_appendix` / `APPENDIX_CODE_COVERAGE` |
+| **结构图必须由 `ommw flowchart` 渲染并登记** | 手搓框图没有分层标题带/正交布线/CJK 自适应，且无法复现 | `style_figures` / `STRUCTURE_FIGURE_NOT_FROM_WORKFLOW` |
+| **符号表是独立一章，排在模型章之前** | 符号必须先声明后使用；被折进模型章会让"符号表在第四章"的约定失效 | `style_notation` / `NOTATION_NOT_OWN_CHAPTER`、`NOTATION_AFTER_MODELS` |
+| **正文页数按"正文"算，不按总页数** | "正文 ≤ 30 页"不含参考文献与附录；拿总页数判断会误伤或少算 | `style_pages` / `BODY_PAGE_OVER_BUDGET`（pdftotext 实测正文跨度） |
+
+排查命令：
+
+```bash
+ommw style-check -p work                      # 一张表列出每门 PASS/WARN/FAIL 与要改的那一行
+ommw style-check -p work --json audits/style.json
+```
+
 ---
 
 ## 1. 版式规格（逐项照抄）
@@ -95,8 +121,14 @@
 **七、模型评价与讨论**：正确性（双重求解/独立回算）、稳健性（扰动/敏感性）；
 敏感性只做与结论直接相关的 3–5 个因素，每个给"放宽后费用反而增加/减少多少元"；
 局限段点名列出的未计参数（折旧、运维、并网容量）。建议用 run-in 小标题
-（`\emph{分层验证。}`/`\emph{误差来源。}`/`\emph{敏感性与稳健性。}`/`\emph{优势、局限与改进方向。}`）
+（`\textbf{分层验证。}`/`\textbf{误差来源。}`/`\textbf{敏感性与稳健性。}`/`\textbf{优势、局限与改进方向。}`）
 代替编号小节——范文即此写法，能在一页半内塞进 8 个论点而不显得碎。
+
+> ⚠️ **不要写成 `\emph{分层验证。}`**：cumcm 类文件 `\RequirePackage{ulem}`（封面
+> 表单要用 `\uline`），没有 `normalem` 选项时 `\emph` 被重定义成**下划线**，run-in
+> 小标题与参考文献期刊名会全变成横线。模板 `main.tex` 必须加
+> `\PassOptionsToPackage{normalem}{ulem}`，正文强调一律 `\textbf`。
+> 检查：`ommw style-check` 的 `style_emphasis` 门（`EMPH_AS_UNDERLINE_RISK`）。
 
 **八、结论**：先一句"以…为基础依次建立…四类模型"，紧跟**一张五项汇总表**
 （模块 / 正式决策口径 / 正常购电及调整费用 / 紧急购电 kWh / 总成本），再逐问 4–5 句
@@ -135,7 +167,9 @@
   正文 30 表 + 附录 4 表（共 34 个 `table` 环境）；评分卡的 "tables=10" 只数了手写表，
   不是实际表数。
 - 图注自足：不看正文也能懂；注明数据来源与口径；柱状/曲线统一配色。
-- 表用 booktabs 三线表；表头带单位；跨栏宽表用 `p{}` 固定列宽防 overfull。
+- 表用 booktabs 三线表；表头带单位；跨栏宽表用**固定列宽**防 overfull，但列类型必须是
+  左对齐的 `L{}`（`\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}`）：
+  裸 `p{}` 会把中文两端对齐拉成"四 组 时 点"。
 - 位置 `[htbp]`；宽图 `\includegraphics[width=0.94\textwidth]`。
 - 每张图表必须被正文 `\ref` 引用；图表号全文连续。
 
@@ -204,6 +238,9 @@ for a, b in zip(paras, paras[1:]):
 - [ ] 摘要分段且逐问一段？
 - [ ] 无 Overfull > 15pt（`grep "Overfull.*hbox ([1-9][0-9]" main.log`）？
 - [ ] 表列宽之和 ≤ 13.6 cm（6 列）/ 13.2 cm（7 列）？
+- [ ] 表格列类型是 `L{}`（左对齐）而不是裸 `p{}`（中文会被拉开）？
+- [ ] `ommw style-check -p work` 八门全 PASS（HIGH/CRITICAL = 0）？
+- [ ] 正文页数是按正文跨度实测（`BODY_PAGES` 那条 LOW），不是总页数？
 - [ ] 无相邻重复段落（§5.3 脚本）？
 - [ ] 模型候选有台账（`state/model-candidates.json`）且论文有取舍小节？
 - [ ] 公式/图表连续编号且全部被引用？

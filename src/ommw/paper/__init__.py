@@ -12,6 +12,7 @@ from .contract import (
     save_contract,
 )
 from .density import analyze_latex_dir, build_density_report
+from .hygiene import typesetting_hygiene_gate
 from .gates import (
     abstract_gate,
     experiment_sufficiency_gate,
@@ -28,6 +29,7 @@ from .gates import (
     visual_evidence_gate,
 )
 from .scorecard import Scorecard, score_paper
+from .style import STYLE_GATES, run_style_gates
 
 __all__ = [
     "PaperContract", "QuestionContract", "load_contract", "save_contract",
@@ -37,6 +39,8 @@ __all__ = [
     "visual_evidence_gate", "figure_text_coupling_gate",
     "experiment_sufficiency_gate", "narrative_continuity_gate",
     "symbol_consistency_gate", "result_consistency_gate",
-    "latex_layout_gate", "run_all_paper_gates", "gate_status", "has_critical",
+    "latex_layout_gate", "typesetting_hygiene_gate",
+    "run_all_paper_gates", "gate_status", "has_critical",
     "Scorecard", "score_paper",
+    "run_style_gates", "STYLE_GATES",
 ]

@@ -35,3 +35,16 @@ ommw benchmark --only NEG-001   # single case
 Any change to skills/renderer/schema/model-routing must re-run the core
 benchmark. `pytest` covers unit level; `ommw benchmark` covers capability
 level; GitHub CI runs both.
+
+## 样式合规负例（v1.2，NEG-020..NEG-024）
+
+| 编号 | 注入的缺陷 | 期望代码 |
+|---|---|---|
+| NEG-020 | 框架图由 `code/sketch.py` 手绘 | `STRUCTURE_FIGURE_NOT_FROM_WORKFLOW` |
+| NEG-021 | 数据预处理章只有文字、没有公式 | `DATA_CHAPTER_NO_FORMULA` |
+| NEG-022 | `p{}` 窄列里放中文（会被拉开） | `CJK_STRETCHED_IN_FIXED_COLUMN` |
+| NEG-023 | bib 全部英文条目 | `REFERENCE_MONOLINGUAL` |
+| NEG-024 | 附录 1 个 listing 却覆盖 2 个建模章 | `APPENDIX_CODE_COVERAGE` |
+
+这些缺陷全部来自真实返修（见 `knowledge_base/failure_cases/2025-c-style-rebuild.md`），
+对应实现 `src/ommw/paper/style.py`，单元测试 `tests/unit/test_style_gates.py`。

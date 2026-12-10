@@ -1169,6 +1169,18 @@ def flowchart(
     out: Path = typer.Option(None, "--out", "-o", help="output path (suffix ignored)"),
     fmt: str = typer.Option("png,pdf", "--format", help="png,pdf,svg"),
     dpi: int = typer.Option(300, "--dpi"),
+    plain: bool = typer.Option(False, "--plain",
+                               help="clean-white palette, all nodes square rectangles (no rounding/diamonds)"),
+    project: Path = typer.Option(Path("."), "--project", "-p",
+                                 help="project root (only used with --register)"),
+    register: str = typer.Option("", "--register",
+                                 help="figure id to record in state/figures.jsonl, e.g. F-002"),
+    register_only: bool = typer.Option(False, "--register-only",
+                                       help="record an already-rendered figure (no re-render)"),
+    palette: str = typer.Option("", "--palette",
+                                help="palette name to apply (only when rendering) / record"),
+    caption: str = typer.Option("", "--caption", help="caption stored with --register"),
+    section: str = typer.Option("", "--section", help="chapter/section stored with --register"),
 ) -> None:
     """Render a deterministic structure figure in the CUMCM lavender style."""
     from .visualization import flowchart as fc
@@ -1192,7 +1204,7 @@ def flowchart(
             target = out or Path(example)
             outcome = fc.render(fc.parse_spec(data), target,
                                 formats=tuple(f.strip() for f in fmt.split(",") if f.strip()),
-                                dpi=dpi)
+                                dpi=dpi, plain=plain)
             _report_flow(outcome)
             return
 
@@ -1213,10 +1225,89 @@ def flowchart(
         return
 
     target = out or Path(Path(spec).stem)
-    outcome = fc.render_file(Path(spec), target,
-                             formats=tuple(f.strip() for f in fmt.split(",") if f.strip()),
-                             dpi=dpi)
+    parsed = fc.load_spec_file(Path(spec))
+    if palette:
+        parsed.palette = palette
+
+    if register_only:
+        # A project may register a custom palette at runtime (flow.PALETTES[...]),
+        # so an unknown palette name is not a defect when we are only recording
+        # an already-rendered figure.
+        errs = [e for e in fc.validate(parsed) if "palette" not in e.lower()]
+        if errs:
+            for e in errs:
+                console.print(f"[red]INVALID[/red] {e}")
+            raise typer.Exit(1)
+        cands = [target.with_suffix(sfx) for sfx in (".pdf", ".png", ".svg")]
+        produced = [p for p in cands if p.exists()]
+        if not produced:
+            console.print(f"[red]no rendered file at {target}.(pdf|png|svg)[/red]")
+            raise typer.Exit(1)
+        if not register:
+            console.print("[red]--register-only needs --register <figure-id>[/red]")
+            raise typer.Exit(1)
+        _register_structure_figure(project, register, produced, spec, parsed,
+                                   caption=caption, section=section)
+        return
+
+    outcome = fc.render(parsed, target,
+                        formats=tuple(f.strip() for f in fmt.split(",") if f.strip()),
+                        dpi=dpi, plain=plain)
     _report_flow(outcome)
+    if register:
+        _register_structure_figure(project, register, outcome.produced, spec, parsed,
+                                   caption=caption, section=section)
+
+
+def _register_structure_figure(project: Path, figure_id: str, produced, spec: Path,
+                               parsed, *, caption: str = "", section: str = "") -> None:
+    """Record the structure figure in state/figures.jsonl with full provenance.
+
+    Without this record the style gate cannot distinguish a workflow-rendered
+    framework diagram from a hand-drawn box sketch, and the figure cannot be
+    re-rendered from its spec later.
+    """
+    from .schemas import FigureRecord
+
+    pp, _ = _load_project(project)
+    produced = [Path(p) for p in produced]
+    preferred = next((p for p in produced if p.suffix.lower() == ".pdf"), None) \
+        or (produced[0] if produced else None)
+    rel = ""
+    if preferred:
+        try:
+            rel = str(preferred.resolve().relative_to(pp.root.resolve())).replace("\\", "/")
+        except ValueError:
+            rel = str(preferred)
+    try:
+        spec_rel = str(Path(spec).resolve().relative_to(pp.root.resolve())).replace("\\", "/")
+    except ValueError:
+        spec_rel = str(spec)
+
+    records = [r for r in atomic.read_jsonl(pp.figures_index)
+               if r.get("figure_id") != figure_id]
+    old = next((r for r in atomic.read_jsonl(pp.figures_index)
+                if r.get("figure_id") == figure_id), {})
+    rec = FigureRecord(
+        figure_id=figure_id,
+        generator="ommw flowchart",
+        backend="ommw.visualization.flowchart",
+        spec=spec_rel,
+        palette=str(getattr(parsed, "palette", "") or ""),
+        caption=caption or old.get("caption", ""),
+        section=section or old.get("section", ""),
+        result_ids=old.get("result_ids", []) or [],
+        data=old.get("data", ""),
+        output=rel or old.get("output", ""),
+    ).model_dump(mode="json")
+    # keep whichever output key the project already used (`path` in older ledgers)
+    if old.get("path") and "path" not in rec:
+        rec["path"] = old["path"]
+    records.append(rec)
+    records.sort(key=lambda r: str(r.get("figure_id", "")))
+    atomic.write_jsonl(pp.figures_index, records)
+    console.print(f"registered {figure_id} -> {pp.figures_index.name} "
+                  f"(backend=ommw.visualization.flowchart, spec={spec_rel})")
 
 
 def _report_flow(outcome) -> None:
@@ -1340,6 +1431,60 @@ def latex_check(
     if keep:
         console.print(f"kept: {tmp}")
     raise typer.Exit(1)
+
+
+@app.command(name="style-check")
+def style_check(
+    project: Path = typer.Option(Path("."), "--project", "-p"),
+    json_out: Path = typer.Option(None, "--json", help="write findings as JSON"),
+) -> None:
+    """Style-conformance gates: underline/bold, table CJK, refs, appendix code,
+    structure-figure provenance, data-chapter formulas, notation placement,
+    body page budget. Runs the same gates as quality-gate, but tells you which
+    single line to fix."""
+    from .paper.contract import load_contract
+    from .paper.hygiene import typesetting_hygiene_gate
+    from .paper.style import run_style_gates
+
+    pp, _ = _load_project(project)
+    contract = load_contract(pp)
+    options = contract.gate_options() if contract else None
+    reports = run_style_gates(pp, options)
+    # Explicit underline / pointer-only appendix live in the hygiene gate; they
+    # are typographic defects too, so `style-check` reports them in one table
+    # instead of making the author run two commands.
+    reports["typesetting_hygiene"] = typesetting_hygiene_gate(pp)
+
+    tbl = Table(title="Style conformance")
+    tbl.add_column("gate")
+    tbl.add_column("status")
+    tbl.add_column("sev")
+    tbl.add_column("code")
+    tbl.add_column("what to fix")
+    hard = 0
+    dump = {}
+    for name, rep in reports.items():
+        status = "FAIL" if not rep.passed else ("WARN" if rep.findings else "PASS")
+        dump[name] = {"status": status,
+                      "findings": [dict(severity=f.severity, code=f.code,
+                                        message=f.message, location=f.location)
+                                   for f in rep.findings]}
+        if not rep.findings:
+            tbl.add_row(name, status, "-", "-", "-")
+        for f in rep.findings:
+            if f.severity in ("HIGH", "CRITICAL"):
+                hard += 1
+            sev = {"HIGH": "[red]HIGH[/red]", "CRITICAL": "[red]CRITICAL[/red]",
+                   "MEDIUM": "[yellow]MED[/yellow]", "LOW": "low"}.get(f.severity, f.severity)
+            tbl.add_row(name, status, sev, f.code,
+                        (f.message + (f"  @{f.location}" if f.location else ""))[:110])
+    console.print(tbl)
+    if json_out:
+        atomic.write_json(json_out, dump)
+        console.print(f"saved -> {json_out}")
+    console.print(f"HIGH/CRITICAL findings: [bold]{hard}[/bold]")
+    if hard:
+        raise typer.Exit(1)
 
 
 @app.command(name="vendor-fetch")

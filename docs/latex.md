@@ -62,9 +62,78 @@ ommw render -m latex             # 正式编译，解析 log（undefined refs/ci
 `latex-check` 会临时生成 `\documentclass{ctexart}` 的探针文档并 `xelatex` 编译，
 失败时打印 log 中的 `!` 行。它证明的是**工具链可用**，不是"论文已通过"。
 
+## 排版卫生（`ommw/paper/hygiene.py`，R-201..R-209）
+
+`audit-paper` 新增 `typesetting_hygiene` 门，自动查这些**已发生过的低级错误**：
+
+| code | 症状 | 正确做法 |
+|---|---|---|
+| `DUPLICATE_QED_SYMBOL` | 证明末尾两个方框 | proof 环境自带证毕符，删掉手写 `\square` |
+| `DUPLICATE_REFERENCE_HEADING` | "参考文献"打印两次 | 删手写 `\section{参考文献}`，只留 `thebibliography` |
+| `PROBLEM_STATEMENT_AS_BIB` | 竞赛题面进参考文献 | 题面不是文献，删除该 bibitem |
+| `APPENDIX_POINTER_ONLY` | 附录只写"见源码" | 附录放各问核心代码（lstlisting） |
+| `UNDERLINE_EMPHASIS` | 下划线强调 | 改 `\textbf{}` |
+| `UNDERBRACE_CALLOUT` | 公式下方 `\underbrace` 标签像下划线 | 标签移到正文并加粗 |
+| `KEYWORDS_NOT_LEFT_ALIGNED` | 关键词带首行缩进 | 关键词行前加 `\noindent` |
+| `NOTATION_CHAPTER_HAS_SUMMARY` | 符号说明带本章小结 | 删除该小结 |
+| `MODEL_FORMULA_SPARSE` | 建模章公式太稀 | 补推导链，公式间用一句话衔接 |
+
+回归用例：`ommw benchmark` 的 `NEG-014..NEG-019`。
+
+
+## 强调与下划线的坑（v0.3）
+
+`cumcmthesis.cls` 里有 `\RequirePackage{ulem}`（封面表单需要 `\uline`）。**没有
+`normalem` 选项时，`ulem` 把 `\emph` 重定义成下划线**，于是参考文献期刊名、run-in
+小标题全部变成横线，而源码里一个 `\underline` 都搜不到。两条修法（都要做）：
+
+```latex
+% main.tex 首行，必须在 \documentclass 之前
+\PassOptionsToPackage{normalem}{ulem}
+```
+
+```latex
+% 正文强调一律加粗
+\textbf{分层验证。}…   % 而不是 \emph{分层验证。}
+```
+
+检查：`ommw style-check -p work` → `style_emphasis` / `EMPH_AS_UNDERLINE_RISK`。
+
+## 表格列宽与中文（v0.3）
+
+- 固定列宽防 overfull，但列类型用**左对齐**的 `L{}`：
+
+```latex
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular}{L{1.8cm}L{4.2cm}L{5.0cm}L{3.2cm}}
+```
+
+裸 `p{}` 里放中文会被两端对齐拉开成「四 组 时 点」；门禁报
+`CJK_STRETCHED_IN_FIXED_COLUMN`（MEDIUM），表宽超正文块报 `TABLE_OVERFLOW`（HIGH）。
+
+- 不要用 `\resizebox` 整表缩放（字号与正文不一致，字会变形）——`TABLE_RESIZEBOX`。
+
+## 页数与公式密度
+
+正文加公式后页数会回涨，优先收紧公式间距而不是删证据表格：
+
+```latex
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{5pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{3pt plus 1pt}%
+  \setlength{\belowdisplayshortskip}{3pt plus 1pt}%
+}
+```
+
+页数按**正文跨度**判定（`ommw.pdf.body_page_span`，pdftotext 优先、aux 兜底），
+不是总页数。详见 [style-conformance.md](style-conformance.md)。
+
 ## Figures
 - 数据图：`figures/*.pdf`（矢量）或 PNG ≥ 300 dpi。
-- 结构图/流程图：`ommw flowchart --spec ... -o figures/x`（`pdf.fonttype = 42`，字体嵌入）。
+- 结构图/流程图：`ommw flowchart --spec ... -o figures/x`（`pdf.fonttype = 42`，字体嵌入）；
+  正式论文加 `--plain` 输出白底直角矩形。
 - 每张图必须被正文 `\ref` 引用，并在 `state/figures.jsonl` 登记。
 
 ## Troubleshooting

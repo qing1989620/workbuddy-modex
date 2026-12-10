@@ -9,6 +9,63 @@ OMMW versioning contract:
 - **MINOR**: new backward-compatible capability (new renderer, provider, competition profile).
 - **PATCH**: bug fix.
 
+## [1.2.0] - 2026-12-10
+
+### Added — 2025 C 题评审返修回填：样式合规门（style-conformance）
+- `ommw/paper/style.py`：新增 8 个确定性门禁，全部接入 `run_all_paper_gates`
+  （`quality-gate` / `final-audit` / `judge` 自动生效）：
+  `style_emphasis`（ulem 无 normalem 导致 `\emph` 变下划线、建模章无加粗重点词）、
+  `style_tables`（`p{}` 窄列中文被两端对齐拉开、表宽超 16 cm、`\resizebox`）、
+  `style_references`（条目 <15、<20、中英单语、引用组委会/竞赛规则、bib 条目未被引用、
+  缺作者/年份）、`style_appendix`（附录代码未按问题覆盖、TODO 占位）、
+  `style_figures`（结构图非 `ommw.visualization.flowchart` 渲染、图无 generator 溯源）、
+  `style_data_formula`（数据预处理章 <3 个公式）、`style_notation`（符号表非独立章/
+  排在模型章之后/被模型章 `\input`）、`style_pages`（按正文跨度而不是总页数判页数）。
+- `ommw style-check` 子命令：一张表列出每门状态、级别、代码与"要改哪一行"；
+  `--json` 落盘；存在 HIGH/CRITICAL 时退出码 1。
+- `PaperContract` 新增样式字段：`emphasis_style`、`min_references`、`reference_target`、
+  `reference_mix`、`require_appendix_code`、`min_appendix_code_blocks`、
+  `min_data_equations`、`max_body_pages`、`text_width_cm`、`tabcolsep_pt`。
+- `ommw/pdf.py`：`pdf_page_count`（解压对象流后统计，修掉现代 xelatex PDF 计页为 0 的
+  静默漏洞）+ `body_page_span` / `pdf_page_texts`（pdftotext 优先、aux 兜底）。
+- `CompetitionProfile.page_limit_scope`（`total|body`），CUMCM 预设为 `body`；
+  `compliance_gate` 与 `final_audit` 按口径比较，不再拿总页数当正文页数。
+- `ommw flowchart --register/--register-only/--palette`：把渲染（或已渲染）的结构图写入
+  `state/figures.jsonl`，记 `generator/backend/spec/palette/output`，使"这张框架图是
+  渲染器画的"成为可检事实。`FigureRecord` 增加 `backend/spec/palette` 字段。
+- 基准负例 `NEG-020..NEG-024`：手搓框架图、无公式数据章、中文被拉开的表格、
+  单语参考文献、附录代码未按问题覆盖；`tests/unit/test_style_gates.py` 22 例正反控制。
+
+### Changed
+- `MODEL_CH_MIN_EQUATIONS` 2 → 4，建模章"公式稀"判定收紧（合同可覆盖）。
+- `hygiene.POINTER_HINTS` 增补"见支撑材料/见随附代码/见代码附件"等真实措辞。
+- `scorecard`：`visualization` 计入结构图非工作流渲染；`citation_integrity` 计入参考文献
+  清单缺陷；`latex_presentation` 计入样式门 HIGH/CRITICAL。
+
+### Docs
+- 新增 `docs/style-conformance.md`（八门清单、阈值、两条"不是普通 lint"的原因、登记流程）。
+- 技能 `style-guide-cumcm.md` 顶部加"铁律 → 门禁代码"映射表，并把 run-in 小标题的
+  `\emph` 写法纠正为 `\textbf`（这正是下划线缺陷的源头）；`math-density.md` 补数据章
+  公式与"加公式后页数回涨"的处置顺序；`citations.md` 补清单结构检查；`flowchart.md`
+  补图源登记与换色。
+
+## [1.1.3] - 2026-12-10
+
+### Added — 2026 B 题定稿排版返修回填
+- `ommw/paper/hygiene.py`：新增 `typesetting_hygiene_gate`，9 条确定性排版回归规则
+  R-201..R-209（重复证毕符、参考文献双标题、题面入参考文献、附录仅有指针、
+  下划线强调、`\underbrace` 标注、关键词未左对齐、符号章带小结、建模公式过稀）。
+  已注册进 `run_all_paper_gates`，`audit-paper` 与 `quality-gate` 自动生效。
+- `ommw/visualization/flowchart.py`：新增 `clean-white` 调色板与 `plain` 参数；
+  `ommw flowchart --plain` 输出白底、全部直角矩形（判定框亦为矩形），布局/文字/连线不变。
+- 基准负例 `NEG-014..NEG-019`（`benchmarks/negative_cases.py`），覆盖上述 6 条可注入缺陷。
+
+### Fixed
+- `symbol_consistency_gate` 在缺 `state/notation.yaml` 时抛 `FileNotFoundError`，
+  现按空表处理，门禁不再因可选文件缺失中断。
+- `scorecard.py`：writing_quality 计入排版误用扣分；latex_presentation 计入结构性排版缺陷。
+- 新增失败案例 `knowledge_base/failure_cases/2026-b-typesetting.md`（11 条症状/根因/处置/验证）。
+
 ## [1.1.2] - 2026-12-06
 
 ### Added — 2026 C 题定稿经验回填
@@ -192,4 +249,4 @@ OMMW versioning contract:
 - Docs: architecture, workflow, workbuddy, latex, word, providers, portability,
   troubleshooting, plus README (en) and README.zh-CN.
 
-[Unreleased]: https://github.com/OMMW/ommw/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/qing1989620/workbuddy-modex/compare/v0.1.0...HEAD

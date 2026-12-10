@@ -66,10 +66,18 @@ def final_audit(project: ProjectPaths) -> VerifyReport:
     if profile:
         pdf = project.latex_dir / "output" / "main.pdf"
         if pdf.exists():
-            pages = pdf.read_bytes().count(b"/Type /Page") - pdf.read_bytes().count(b"/Type /Pages")
+            from .pdf import body_page_span, pdf_page_count
+
+            pages = pdf_page_count(pdf)
+            scope = getattr(profile, "page_limit_scope", "total")
+            if scope == "body":
+                span = body_page_span(project.latex_dir)
+                if span:
+                    pages = span[1] - span[0] + 1
             limit = profile.effective_page_limit()
             if limit and pages > limit:
-                rep.add("HIGH", "format:page-limit", f"{pages} pages > limit {limit}", str(pdf))
+                rep.add("HIGH", "format:page-limit",
+                        f"{pages} {scope} pages > limit {limit}", str(pdf))
         sub = project.root / "submission"
         if sub.exists():
             for name in (".env", "config.local.toml"):
